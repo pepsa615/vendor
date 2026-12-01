@@ -12,6 +12,7 @@ import { ApprovedRoute } from "./ApprovedRoute.tsx";
 /* oxlint-disable react/only-export-components */
 
 const Login = lazy(() => import("../pages/LoginPage.tsx"));
+const PasswordRecovery = lazy(() => import("../pages/PasswordRecoveryPage.tsx"));
 const Registration = lazy(() => import("../pages/RegistrationPage.tsx"));
 const Indemnity = lazy(() => import("../pages/IndemnityPage.tsx"));
 const Privacy = lazy(() => import("../pages/PrivacyPage.tsx"));
@@ -52,6 +53,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { path: "/login", element: suspended(<Login />) },
+      { path: "/forgot-password", element: suspended(<PasswordRecovery />) },
       { path: "/register", element: suspended(<Registration />) },
       { path: "/identity-terms", element: suspended(<Indemnity />) },
       { path: "/indemnity", element: suspended(<Indemnity />) },

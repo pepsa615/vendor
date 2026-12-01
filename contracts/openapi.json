@@ -265,6 +265,25 @@
         ]
       }
     },
+    "/api/internal/v1/partners/{vendorId}": {
+      "get": {
+        "operationId": "InternalPartnerProfileController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Rider partner profile"
+        ]
+      }
+    },
     "/api/v1/vendor/profile": {
       "get": {
         "operationId": "ProfileController_get_v1",
@@ -472,101 +491,6 @@
         ],
         "tags": [
           "Audit"
-        ]
-      }
-    },
-    "/internal/admin/v1/capabilities": {
-      "get": {
-        "operationId": "AdminReviewController_capabilities",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin review"
-        ]
-      }
-    },
-    "/internal/admin/v1/applications": {
-      "get": {
-        "operationId": "AdminReviewController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin review"
-        ]
-      }
-    },
-    "/internal/admin/v1/applications/{id}": {
-      "get": {
-        "operationId": "AdminReviewController_detail",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin review"
-        ]
-      }
-    },
-    "/internal/admin/v1/applications/{id}/documents/{documentId}": {
-      "get": {
-        "operationId": "AdminReviewController_document",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin review"
-        ]
-      }
-    },
-    "/internal/admin/v1/applications/{id}/review": {
-      "post": {
-        "operationId": "AdminReviewController_decide",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin review"
         ]
       }
     },
@@ -844,6 +768,101 @@
         ],
         "tags": [
           "Rider presence sync"
+        ]
+      }
+    },
+    "/internal/admin/v1/capabilities": {
+      "get": {
+        "operationId": "AdminReviewController_capabilities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin review"
+        ]
+      }
+    },
+    "/internal/admin/v1/applications": {
+      "get": {
+        "operationId": "AdminReviewController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin review"
+        ]
+      }
+    },
+    "/internal/admin/v1/applications/{id}": {
+      "get": {
+        "operationId": "AdminReviewController_detail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin review"
+        ]
+      }
+    },
+    "/internal/admin/v1/applications/{id}/documents/{documentId}": {
+      "get": {
+        "operationId": "AdminReviewController_document",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin review"
+        ]
+      }
+    },
+    "/internal/admin/v1/applications/{id}/review": {
+      "post": {
+        "operationId": "AdminReviewController_decide",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin review"
         ]
       }
     },

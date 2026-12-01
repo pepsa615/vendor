@@ -69,7 +69,22 @@ export function VendorOrderForm({
     try {
       const created = await apiRequest<PricingQuote>("/pricing/quotes", {
         method: "POST",
-        body: JSON.stringify({ pickup, delivery }),
+        body: JSON.stringify({
+          pickup,
+          delivery,
+          sender,
+          receiver,
+          orderType: category,
+          handling,
+          declaredValue: Number(value("itemValue")),
+          lengthCm: Number(value("itemLength")),
+          widthCm: Number(value("itemWidth")),
+          heightCm: Number(value("itemHeight")),
+          weightKg: Number(value("itemWeight")),
+          quantity: Number(value("itemQuantity")),
+          inspectionConsent,
+          itemDescription: value("itemDescription"),
+        }),
       });
       setQuote(created);
       setStep(1);
@@ -95,7 +110,8 @@ export function VendorOrderForm({
         return setError(
           "Select pickup and delivery addresses from search, then confirm state.",
         );
-      return requestQuote();
+      setError("");
+      return setStep(2);
     }
     if (step === 1 && !quote)
       return setError("Calculate a price before continuing.");
@@ -111,9 +127,10 @@ export function VendorOrderForm({
         route: `${formatLocationSummary(pickup)} → ${formatLocationSummary(delivery)}`,
         receiver: `${value("receiverName")} · ${value("receiverPhone")}`,
       });
+      return requestQuote();
     }
     setError("");
-    setStep((current) => Math.min(4, current + 1));
+    setStep(step === 1 ? 4 : Math.min(4, step + 1));
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -248,7 +265,9 @@ export function VendorOrderForm({
             </div>
           </Card>
         ) : (
-          <Alert tone="warning">No quote yet. Go back and confirm the route.</Alert>
+          <Alert tone="warning">
+            No quote yet. Go back and confirm the route.
+          </Alert>
         )}
         <Button
           type="button"
@@ -542,9 +561,7 @@ export function VendorOrderForm({
             <Review
               label="Price"
               value={
-                quote
-                  ? money(quote.finalAmountMinor, quote.currency)
-                  : "—"
+                quote ? money(quote.finalAmountMinor, quote.currency) : "—"
               }
             />
             <Review
@@ -571,7 +588,19 @@ export function VendorOrderForm({
           type="button"
           variant="secondary"
           disabled={step === 0}
-          onClick={() => setStep((current) => Math.max(0, current - 1))}
+          onClick={() =>
+            setStep(
+              step === 2
+                ? 0
+                : step === 3
+                  ? 2
+                  : step === 1
+                    ? 3
+                    : step === 4
+                      ? 1
+                      : 0,
+            )
+          }
         >
           Back
         </Button>

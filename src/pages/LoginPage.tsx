@@ -73,6 +73,7 @@ export default function LoginPage() {
         <Button className="w-full" loading={loading}>
           Login
         </Button>
+        <p className="text-right text-sm"><Link className="font-semibold text-brand" to="/forgot-password">Forgot password?</Link></p>
       </form>
       <p className="mt-6 text-center text-sm text-muted">
         New to Pepsa?{" "}

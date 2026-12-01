@@ -15,10 +15,7 @@ import {
 } from "react";
 import { apiRequest } from "../../api/client.ts";
 import { RouteLocationFields } from "../../components/shared/AddressAutocomplete.tsx";
-import {
-  formatLocationSummary,
-  readLocationFromForm,
-} from "./orderIntake.ts";
+import { formatLocationSummary, readLocationFromForm } from "./orderIntake.ts";
 import {
   HANDLING_OPTIONS,
   MOBILITY_OPTIONS,
@@ -93,33 +90,33 @@ export function PublicOrderForm({
   const buildPayload = () => {
     const data = new FormData(formRef.current!);
     return {
-    sender: {
-      name: value("senderName"),
-      phone: value("senderPhone"),
-      email: value("senderEmail") || undefined,
-    },
-    receiver: {
-      name: value("receiverName"),
-      phone: value("receiverPhone"),
-      email: value("receiverEmail") || undefined,
-    },
-    pickup: readLocationFromForm(data, "pickup"),
-    delivery: readLocationFromForm(data, "delivery"),
-    orderType: category,
-    handling,
-    mobilityMethod,
-    declaredValue: Number(value("itemValue")),
-    lengthCm: Number(value("itemLength")),
-    widthCm: Number(value("itemWidth")),
-    heightCm: Number(value("itemHeight")),
-    weightKg: Number(value("itemWeight")),
-    quantity: Number(value("itemQuantity")),
-    inspectionConsent,
-    itemDescription: value("itemDescription"),
-    deliveryStatus: "INSTANT",
-    fragile: handling === "FRAGILE",
-    sizeEstimate: sizeEstimate || undefined,
-  };
+      sender: {
+        name: value("senderName"),
+        phone: value("senderPhone"),
+        email: value("senderEmail") || undefined,
+      },
+      receiver: {
+        name: value("receiverName"),
+        phone: value("receiverPhone"),
+        email: value("receiverEmail") || undefined,
+      },
+      pickup: readLocationFromForm(data, "pickup"),
+      delivery: readLocationFromForm(data, "delivery"),
+      orderType: category,
+      handling,
+      mobilityMethod,
+      declaredValue: Number(value("itemValue")),
+      lengthCm: Number(value("itemLength")),
+      widthCm: Number(value("itemWidth")),
+      heightCm: Number(value("itemHeight")),
+      weightKg: Number(value("itemWeight")),
+      quantity: Number(value("itemQuantity")),
+      inspectionConsent,
+      itemDescription: value("itemDescription"),
+      deliveryStatus: "INSTANT",
+      fragile: handling === "FRAGILE",
+      sizeEstimate: sizeEstimate || undefined,
+    };
   };
 
   const validatePanel = () => {
@@ -173,8 +170,7 @@ export function PublicOrderForm({
         {
           method: "POST",
           body: JSON.stringify({
-            pickup: base.pickup,
-            delivery: base.delivery,
+            ...base,
           }),
         },
       );
@@ -268,9 +264,7 @@ export function PublicOrderForm({
         </ol>
       </nav>
 
-      {error && (
-        <Alert tone="danger">{error}</Alert>
-      )}
+      {error && <Alert tone="danger">{error}</Alert>}
 
       <StepPanel
         step={0}
@@ -441,8 +435,8 @@ export function PublicOrderForm({
             onChange={setInspectionConsent}
             isDisabled={locked}
           >
-            I consent to package inspection and acknowledge exceptional
-            handling charges before confirmation.
+            I consent to package inspection and acknowledge exceptional handling
+            charges before confirmation.
           </Checkbox>
         </div>
       </StepPanel>
@@ -510,7 +504,11 @@ export function PublicOrderForm({
                 tone="brand"
               />
             </div>
-            <Button type="submit" loading={loading} className="w-full sm:w-auto">
+            <Button
+              type="submit"
+              loading={loading}
+              className="w-full sm:w-auto"
+            >
               Continue to secure checkout
             </Button>
           </div>
