@@ -48,11 +48,6 @@ echo "Building vendor frontend with VITE_API_URL=$VITE_API_URL"
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1024}"
 pnpm install --frozen-lockfile
 
-# Build into a sibling directory and atomically replace dist contents
-next_dist="$deploy_root/.dist-next-$$"
-prev_dist="$deploy_root/.dist-prev-$$"
-rm -rf "$next_dist" "$prev_dist"
-
 pnpm build
 
 # Move build output to temporary location, then move files to deploy_root
@@ -61,8 +56,7 @@ test -f "$deploy_root/dist/index.html" || {
   exit 1
 }
 
-# The Nginx site serves from $deploy_root directly (e.g. root /home/pepsa/var/www/vendor-frontend-staging;)
-# Copy generated assets and index.html to deploy_root so nginx can serve them immediately
-cp -r "$deploy_root"/dist/* "$deploy_root"/
+# Nginx serves dist/. Keep the repository root traversable by the nginx worker.
+chmod 755 "$deploy_root"
 
-echo "Vendor frontend built at $(git rev-parse --short HEAD) in $deploy_root"
+echo "Vendor frontend built at $(git rev-parse --short HEAD) in $deploy_root/dist"
