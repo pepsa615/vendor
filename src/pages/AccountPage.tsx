@@ -114,6 +114,8 @@ function useWallet() {
   return useQuery({
     queryKey: ["wallet-summary"],
     queryFn: () => apiRequest<WalletSummary>("/account/wallet"),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 function Stat({ label, value }: { label: string; value: string }) {
@@ -362,6 +364,8 @@ function WalletView() {
   const statement = useQuery({
     queryKey: ["wallet-statement"],
     queryFn: () => apiRequest<Statement>("/account/wallet/statement"),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
   const [modal, setModal] = useState<
     "fund" | "transfer" | "vas" | "pin" | null
@@ -481,6 +485,7 @@ function WalletView() {
               <Th>Transaction</Th>
               <Th>Date</Th>
               <Th>Description</Th>
+              <Th>Recipient / sender</Th>
               <Th>Amount</Th>
               <Th>Status</Th>
               <Th>Receipt</Th>
@@ -499,6 +504,17 @@ function WalletView() {
                 </Td>
                 <Td>{new Date(t.created_at).toLocaleString()}</Td>
                 <Td>{t.narration ?? t.type}</Td>
+                <Td>
+                  {[
+                    t.destination?.account_name,
+                    t.destination?.account_number,
+                    t.destination?.bank_name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") ||
+                    t.counterparty_account_number ||
+                    "—"}
+                </Td>
                 <Td>{moneyString(t.amount)}</Td>
                 <Td>
                   <Badge
@@ -587,6 +603,7 @@ type EnquiryResult = {
 };
 
 function TransferModal({ open, close }: { open: boolean; close: () => void }) {
+  const client = useQueryClient();
   const [step, setStep] = useState<TransferStep>("rail");
   const [scope, setScope] = useState<"internal" | "external">("internal");
   const [account, setAccount] = useState("");
@@ -659,7 +676,11 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
           challengeToken,
         }),
       }),
-    onSuccess: close,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["wallet-summary"] });
+      void client.invalidateQueries({ queryKey: ["wallet-statement"] });
+      close();
+    },
     onError: () => setToken(""),
   });
 
@@ -1963,6 +1984,7 @@ export function VasModal({
   open: boolean;
   close: () => void;
 }) {
+  const client = useQueryClient();
   const [token, setToken] = useState("");
   const [type, setType] = useState("airtime");
   const [provider, setProvider] = useState("");
@@ -2066,7 +2088,11 @@ export function VasModal({
         }),
       });
     },
-    onSuccess: close,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["wallet-summary"] });
+      void client.invalidateQueries({ queryKey: ["wallet-statement"] });
+      close();
+    },
   });
   return (
     <Modal

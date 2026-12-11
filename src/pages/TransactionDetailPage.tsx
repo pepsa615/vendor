@@ -147,6 +147,12 @@ export default function TransactionDetailPage() {
                 label="Provider reference"
                 value={item.provider_reference || "Not available"}
               />
+              {item.provider_response_code && (
+                <Detail
+                  label="Provider response"
+                  value={`${item.provider_response_code} · ${item.provider_response_message || "Provider response"}`}
+                />
+              )}
               <Detail
                 label="Created"
                 value={new Date(item.created_at).toLocaleString("en-NG")}
