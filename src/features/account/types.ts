@@ -52,6 +52,7 @@ export interface WalletTransaction {
   balance_after?: string;
   provider_reference?: string | null;
   provider_response_code?: string | null;
+  provider_response_message?: string | null;
   counterparty_account_number?: string | null;
   destination?: {
     account_number?: string;
