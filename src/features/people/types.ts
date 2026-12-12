@@ -22,6 +22,7 @@ export interface DispatcherListItem {
   availability: boolean;
   totalOrdersPicked: number;
   createdAt: string;
+  external?: boolean;
 }
 
 export interface DispatcherListResponse {

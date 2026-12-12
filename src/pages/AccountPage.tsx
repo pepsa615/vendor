@@ -501,6 +501,12 @@ function WalletView() {
                   >
                     {t.transaction_id.slice(0, 8)}
                   </Link>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <Badge tone={t.direction.toLowerCase() === "credit" ? "success" : "warning"}>
+                      {t.direction.toLowerCase() === "credit" ? "Credit" : "Debit"}
+                    </Badge>
+                    <Badge>{t.type.replaceAll("_", " ")}</Badge>
+                  </div>
                 </Td>
                 <Td>{new Date(t.created_at).toLocaleString()}</Td>
                 <Td>{t.narration ?? t.type}</Td>

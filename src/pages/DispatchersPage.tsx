@@ -175,12 +175,16 @@ export default function DispatchersPage() {
                     </Badge>
                   </Td>
                   <Td>
-                    <Link
-                      className="font-semibold text-brand hover:underline"
-                      to={`/people/dispatchers/${dispatcher.id}`}
-                    >
-                      View details
-                    </Link>
+                    {dispatcher.external ? (
+                      <span className="text-xs font-medium text-muted">Imported rider</span>
+                    ) : (
+                      <Link
+                        className="font-semibold text-brand hover:underline"
+                        to={`/people/dispatchers/${dispatcher.id}`}
+                      >
+                        View details
+                      </Link>
+                    )}
                   </Td>
                 </Tr>
               ))}

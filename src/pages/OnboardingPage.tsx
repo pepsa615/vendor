@@ -609,7 +609,9 @@ function DocumentsForm({
   application: Application;
   onComplete: () => void;
 }) {
-  const [busy, setBusy] = useState("");
+  const [uploads, setUploads] = useState<Set<string>>(new Set());
+  const [uploaded, setUploaded] = useState<Set<string>>(new Set());
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const base = company
     ? [
@@ -629,7 +631,8 @@ function DocumentsForm({
     ownerType: string,
     ownerId?: string,
   ) => {
-    setBusy(`${ownerId ?? "base"}:${type}`);
+    const uploadKey = `${ownerId ?? "base"}:${type}`;
+    setUploads((current) => new Set(current).add(uploadKey));
     setError("");
     const body = new FormData();
     body.set("file", file);
@@ -638,10 +641,15 @@ function DocumentsForm({
     if (ownerId) body.set("ownerId", ownerId);
     try {
       await apiRequest("/onboarding/documents", { method: "POST", body });
+      setUploaded((current) => new Set(current).add(uploadKey));
     } catch (value) {
       setError((value as { message?: string }).message ?? "Upload failed");
     } finally {
-      setBusy("");
+      setUploads((current) => {
+        const next = new Set(current);
+        next.delete(uploadKey);
+        return next;
+      });
     }
   };
   return (
@@ -660,7 +668,8 @@ function DocumentsForm({
           title={company ? "Business Documents" : "Personal Documents"}
           fields={base}
           ownerType={company ? "BUSINESS" : "INDIVIDUAL"}
-          busy={busy}
+          uploads={uploads}
+          uploaded={uploaded}
           upload={upload}
         />
         {company &&
@@ -675,16 +684,18 @@ function DocumentsForm({
               ]}
               ownerType="DIRECTOR"
               ownerId={d.id}
-              busy={busy}
+              uploads={uploads}
+              uploaded={uploaded}
               upload={upload}
             />
           ))}
       </div>
       <Button
         className="mx-auto mt-5 w-72"
-        loading={busy === "submit"}
+        loading={submitting}
+        disabled={submitting || uploads.size > 0}
         onClick={async () => {
-          setBusy("submit");
+          setSubmitting(true);
           try {
             await apiRequest("/onboarding/submit", { method: "POST" });
             onComplete();
@@ -692,7 +703,8 @@ function DocumentsForm({
             setError(
               (value as { message?: string }).message ?? "Submission failed",
             );
-            setBusy("");
+          } finally {
+            setSubmitting(false);
           }
         }}
       >
@@ -706,14 +718,16 @@ function DocumentGroup({
   fields,
   ownerType,
   ownerId,
-  busy,
+  uploads,
+  uploaded,
   upload,
 }: {
   title: string;
   fields: string[][];
   ownerType: string;
   ownerId?: string;
-  busy: string;
+  uploads: Set<string>;
+  uploaded: Set<string>;
   upload: (
     type: string,
     file: File,
@@ -725,18 +739,23 @@ function DocumentGroup({
     <Card>
       <h2 className="mb-4 font-semibold underline">{title}</h2>
       <div className="grid gap-5 sm:grid-cols-2">
-        {fields.map(([type, label]) => (
-          <FormField key={type} label={label}>
+        {fields.map(([type, label]) => {
+          const uploadKey = `${ownerId ?? "base"}:${type}`;
+          const isUploading = uploads.has(uploadKey);
+          const isUploaded = uploaded.has(uploadKey);
+          return <FormField key={type} label={label}>
             <FileInput
               accept=".jpg,.jpeg,.png,.pdf"
-              disabled={Boolean(busy)}
+              disabled={isUploading}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void upload(type, file, ownerType, ownerId);
               }}
             />
+            {isUploading ? <div className="mt-2 h-1.5 overflow-hidden rounded bg-neutral-200" role="progressbar" aria-label={`${label} upload in progress`}><div className="h-full w-2/3 animate-pulse rounded bg-brand" /></div> : null}
+            {isUploaded ? <p className="mt-2 text-xs font-medium text-success">Uploaded successfully</p> : null}
           </FormField>
-        ))}
+        })}
       </div>
     </Card>
   );
