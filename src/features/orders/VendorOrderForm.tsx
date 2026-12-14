@@ -19,7 +19,7 @@ import {
   Select,
 } from "../../components/ui/index.ts";
 
-const steps = ["Route", "Quote", "Contacts", "Parcel", "Review"];
+const steps = ["Route", "Parcel", "Quote", "Contacts", "Review"];
 
 const money = (minor: number, currency = "NGN") =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(
@@ -72,8 +72,6 @@ export function VendorOrderForm({
         body: JSON.stringify({
           pickup,
           delivery,
-          sender,
-          receiver,
           orderType: category,
           handling,
           declaredValue: Number(value("itemValue")),
@@ -87,7 +85,7 @@ export function VendorOrderForm({
         }),
       });
       setQuote(created);
-      setStep(1);
+      setStep(2);
     } catch (reason) {
       setError(
         (reason as { message?: string }).message ?? "Unable to calculate price",
@@ -111,14 +109,15 @@ export function VendorOrderForm({
           "Select pickup and delivery addresses from search, then confirm state.",
         );
       setError("");
-      return setStep(2);
+      return setStep(1);
     }
-    if (step === 1 && !quote)
+    if (step === 2 && !quote)
       return setError("Calculate a price before continuing.");
-    if (step === 3 && (!category || !handling || !inspectionConsent))
+    if (step === 1 && (!category || !handling || !inspectionConsent))
       return setError(
         "Parcel category, handling, and package inspection consent are compulsory.",
       );
+    if (step === 1) return requestQuote();
     if (step === 3 && formRef.current) {
       const data = new FormData(formRef.current);
       const pickup = readLocationFromForm(data, "pickup");
@@ -127,10 +126,11 @@ export function VendorOrderForm({
         route: `${formatLocationSummary(pickup)} → ${formatLocationSummary(delivery)}`,
         receiver: `${value("receiverName")} · ${value("receiverPhone")}`,
       });
-      return requestQuote();
+      setError("");
+      return setStep(4);
     }
     setError("");
-    setStep(step === 1 ? 4 : Math.min(4, step + 1));
+    setStep(Math.min(4, step + 1));
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -193,7 +193,21 @@ export function VendorOrderForm({
   };
 
   return (
-    <form ref={formRef} onSubmit={submit}>
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      onChange={(event) => {
+        const panel = (event.target as HTMLElement).closest<HTMLElement>(
+          "[data-order-step]",
+        );
+        if (
+          quote &&
+          panel &&
+          ["0", "1"].includes(panel.dataset.orderStep ?? "")
+        )
+          setQuote(null);
+      }}
+    >
       <ol
         className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5"
         aria-label="Order steps"
@@ -235,7 +249,106 @@ export function VendorOrderForm({
         />
       </StepPanel>
 
-      <section data-order-step="1" hidden={step !== 1} className="space-y-4">
+      <StepPanel
+        step={1}
+        current={step}
+        title="Parcel information"
+        copy="Tell us about the parcel so the quote includes its weight, size, value, and handling needs."
+      >
+        <Select
+          label="Parcel category"
+          placeholder="Select category"
+          selectedKey={category || null}
+          onSelectionChange={(key) => {
+            setCategory(String(key));
+            setQuote(null);
+          }}
+          options={[...PARCEL_CATEGORY_OPTIONS]}
+        />
+        <Select
+          label="Handling"
+          placeholder="Select handling"
+          selectedKey={handling || null}
+          onSelectionChange={(key) => {
+            setHandling(String(key));
+            setQuote(null);
+          }}
+          options={[...HANDLING_OPTIONS]}
+        />
+        <OrderInput name="itemDescription" label="Item description" />
+        <OrderInput
+          name="itemValue"
+          label="Value (NGN)"
+          type="number"
+          min="0"
+          step="0.01"
+        />
+        <OrderInput
+          name="itemLength"
+          label="Length (cm)"
+          type="number"
+          min="0.1"
+          max="1000"
+          step="0.1"
+        />
+        <OrderInput
+          name="itemWidth"
+          label="Width (cm)"
+          type="number"
+          min="0.1"
+          max="1000"
+          step="0.1"
+        />
+        <OrderInput
+          name="itemHeight"
+          label="Height (cm)"
+          type="number"
+          min="0.1"
+          max="1000"
+          step="0.1"
+        />
+        <OrderInput
+          name="itemWeight"
+          label="Weight (kg)"
+          type="number"
+          min="0.01"
+          step="0.01"
+        />
+        <OrderInput
+          name="itemQuantity"
+          label="Quantity"
+          type="number"
+          min="1"
+          max="1000"
+          defaultValue="1"
+        />
+        <Select
+          label="Parcel size (optional)"
+          selectedKey={sizeEstimate || null}
+          onSelectionChange={(key) => {
+            setSizeEstimate(String(key));
+            setQuote(null);
+          }}
+          options={["SMALL", "MEDIUM", "LARGE"].map((key) => ({
+            key,
+            label: key,
+          }))}
+        />
+        <div className="md:col-span-2 rounded-xl bg-neutral-50 p-4">
+          <Checkbox
+            isSelected={inspectionConsent}
+            onChange={(selected) => {
+              setInspectionConsent(selected);
+              setQuote(null);
+            }}
+          >
+            I consent to package inspection and acknowledge that insurance or
+            exceptional handling charges will be shown before confirmation.
+          </Checkbox>
+        </div>
+      </StepPanel>
+
+      <section data-order-step="2" hidden={step !== 2} className="space-y-4">
         <div>
           <h3 className="font-semibold">Estimated price</h3>
           <p className="mt-1 text-sm text-muted">
@@ -257,6 +370,18 @@ export function VendorOrderForm({
               <Review
                 label="ETA"
                 value={`${Math.ceil(quote.durationSeconds / 60)} min`}
+              />
+              <Review
+                label="Service"
+                value={
+                  quote.pricingInput?.deliveryType === "interstate"
+                    ? "Interstate"
+                    : "Last mile"
+                }
+              />
+              <Review
+                label="Base price"
+                value={money(quote.baseAmountMinor, quote.currency)}
               />
               <Review
                 label="Expires"
@@ -281,7 +406,7 @@ export function VendorOrderForm({
       </section>
 
       <StepPanel
-        step={2}
+        step={3}
         current={step}
         title="Customer and contacts"
         copy="Link a saved customer if available, then provide sender and receiver details."
@@ -460,93 +585,6 @@ export function VendorOrderForm({
         )}
       </StepPanel>
 
-      <StepPanel
-        step={3}
-        current={step}
-        title="Parcel information"
-        copy="Category and handling are compulsory and are shared with fulfilment."
-      >
-        <Select
-          label="Parcel category"
-          placeholder="Select category"
-          selectedKey={category || null}
-          onSelectionChange={(key) => setCategory(String(key))}
-          options={[...PARCEL_CATEGORY_OPTIONS]}
-        />
-        <Select
-          label="Handling"
-          placeholder="Select handling"
-          selectedKey={handling || null}
-          onSelectionChange={(key) => setHandling(String(key))}
-          options={[...HANDLING_OPTIONS]}
-        />
-        <OrderInput name="itemDescription" label="Item description" />
-        <OrderInput
-          name="itemValue"
-          label="Value (NGN)"
-          type="number"
-          min="0"
-          step="0.01"
-        />
-        <OrderInput
-          name="itemLength"
-          label="Length (cm)"
-          type="number"
-          min="0.1"
-          max="1000"
-          step="0.1"
-        />
-        <OrderInput
-          name="itemWidth"
-          label="Width (cm)"
-          type="number"
-          min="0.1"
-          max="1000"
-          step="0.1"
-        />
-        <OrderInput
-          name="itemHeight"
-          label="Height (cm)"
-          type="number"
-          min="0.1"
-          max="1000"
-          step="0.1"
-        />
-        <OrderInput
-          name="itemWeight"
-          label="Weight (kg)"
-          type="number"
-          min="0.01"
-          step="0.01"
-        />
-        <OrderInput
-          name="itemQuantity"
-          label="Quantity"
-          type="number"
-          min="1"
-          max="1000"
-          defaultValue="1"
-        />
-        <Select
-          label="Parcel size (optional)"
-          selectedKey={sizeEstimate || null}
-          onSelectionChange={(key) => setSizeEstimate(String(key))}
-          options={["SMALL", "MEDIUM", "LARGE"].map((key) => ({
-            key,
-            label: key,
-          }))}
-        />
-        <div className="md:col-span-2 rounded-xl bg-neutral-50 p-4">
-          <Checkbox
-            isSelected={inspectionConsent}
-            onChange={setInspectionConsent}
-          >
-            I consent to package inspection and acknowledge that insurance or
-            exceptional handling charges will be shown before confirmation.
-          </Checkbox>
-        </div>
-      </StepPanel>
-
       <section data-order-step="4" hidden={step !== 4} className="space-y-4">
         <div>
           <h3 className="font-semibold">Review order</h3>
@@ -588,19 +626,7 @@ export function VendorOrderForm({
           type="button"
           variant="secondary"
           disabled={step === 0}
-          onClick={() =>
-            setStep(
-              step === 2
-                ? 0
-                : step === 3
-                  ? 2
-                  : step === 1
-                    ? 3
-                    : step === 4
-                      ? 1
-                      : 0,
-            )
-          }
+          onClick={() => setStep(Math.max(0, step - 1))}
         >
           Back
         </Button>

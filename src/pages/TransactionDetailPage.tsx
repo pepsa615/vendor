@@ -91,6 +91,8 @@ export default function TransactionDetailPage() {
         .join(" · ")
     : item.counterparty_account_number || "Not applicable";
   const successful = item.status === "successful";
+  const isDeposit =
+    item.direction.toLowerCase() === "credit" || item.type === "deposit";
 
   return (
     <section className="mx-auto max-w-5xl">
@@ -138,7 +140,14 @@ export default function TransactionDetailPage() {
               <Detail label="Amount" value={money(item.amount)} />
               <Detail label="Charges" value={money(item.charges)} />
               <Detail label="Stamp duty" value={money(item.stamp_duty)} />
-              <Detail label="Recipient / destination" value={recipient} />
+              <Detail
+                label={
+                  isDeposit
+                    ? "Depositor / sending bank"
+                    : "Recipient / receiving bank"
+                }
+                value={recipient}
+              />
               <Detail
                 label="Narration"
                 value={item.narration || "Not provided"}

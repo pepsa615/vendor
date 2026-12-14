@@ -485,7 +485,7 @@ function WalletView() {
               <Th>Transaction</Th>
               <Th>Date</Th>
               <Th>Description</Th>
-              <Th>Recipient / sender</Th>
+              <Th>Depositor / recipient</Th>
               <Th>Amount</Th>
               <Th>Status</Th>
               <Th>Receipt</Th>

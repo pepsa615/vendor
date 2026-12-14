@@ -52,6 +52,7 @@ export default function DispatcherDetailPage() {
   const [error, setError] = useState("");
   const [documentType, setDocumentType] = useState("PROOF_OF_ID");
   const [uploading, setUploading] = useState(false);
+  const [editVehicleType, setEditVehicleType] = useState("MOTORCYCLE");
   const query = useQuery({
     queryKey: ["dispatcher", id],
     queryFn: () => apiRequest<DispatcherDetail>(`/people/dispatchers/${id}`),
@@ -123,7 +124,10 @@ export default function DispatcherDetailPage() {
         </div>
         <Button
           variant="outline"
-          onClick={() => setEditOpen(true)}
+          onClick={() => {
+            setEditVehicleType(profile.vehicleType);
+            setEditOpen(true);
+          }}
           disabled={dispatcher.latestRevision.status === "UNDER_REVIEW"}
         >
           <Pencil className="size-4" /> Edit profile
@@ -348,11 +352,26 @@ export default function DispatcherDetailPage() {
               await apiRequest(`/people/dispatchers/${id}`, {
                 method: "PATCH",
                 body: JSON.stringify({
+                  firstName: data.get("firstName"),
+                  lastName: data.get("lastName"),
                   email: data.get("email"),
                   phone: data.get("phone"),
+                  dateOfBirth: data.get("dateOfBirth"),
+                  gender: data.get("gender"),
                   homeAddress: data.get("homeAddress"),
                   state: data.get("state"),
                   city: data.get("city"),
+                  engagementType: data.get("engagementType"),
+                  vehicleType: data.get("vehicleType"),
+                  vehicleBrand:
+                    String(data.get("vehicleBrand") || "").trim() || undefined,
+                  plateNumber:
+                    String(data.get("plateNumber") || "").trim() || undefined,
+                  vehicleRegistrationDate: data.get("vehicleRegistrationDate"),
+                  guarantorName: data.get("guarantorName"),
+                  guarantorPhone: data.get("guarantorPhone"),
+                  guarantorEmail:
+                    String(data.get("guarantorEmail") || "").trim() || undefined,
                   guarantorNin:
                     String(data.get("guarantorNin") || "").trim() || undefined,
                   guarantorAddress: data.get("guarantorAddress"),
@@ -370,12 +389,38 @@ export default function DispatcherDetailPage() {
           }}
         >
           <EditField
+            label="First name"
+            name="firstName"
+            defaultValue={profile.firstName}
+          />
+          <EditField
+            label="Last name"
+            name="lastName"
+            defaultValue={profile.lastName}
+          />
+          <EditField
             label="Email"
             name="email"
             type="email"
             defaultValue={profile.email}
           />
           <EditField label="Phone" name="phone" defaultValue={profile.phone} />
+          <EditField
+            label="Date of birth"
+            name="dateOfBirth"
+            type="date"
+            defaultValue={profile.dateOfBirth.slice(0, 10)}
+          />
+          <Select
+            label="Gender"
+            name="gender"
+            defaultSelectedKey={profile.gender}
+            options={[
+              { key: "MALE", label: "Male" },
+              { key: "FEMALE", label: "Female" },
+              { key: "OTHER", label: "Other" },
+            ]}
+          />
           <EditField
             label="Home address"
             name="homeAddress"
@@ -388,6 +433,70 @@ export default function DispatcherDetailPage() {
             options={NIGERIA_STATE_OPTIONS}
           />
           <EditField label="City" name="city" defaultValue={profile.city} />
+          <Select
+            label="Engagement type"
+            name="engagementType"
+            defaultSelectedKey={profile.engagementType}
+            options={[
+              { key: "STAFF", label: "Staff" },
+              { key: "FREELANCER", label: "Freelancer" },
+              { key: "CONTRACTOR", label: "Contractor" },
+            ]}
+          />
+          <div className="sm:col-span-2 mt-2 border-t border-border pt-4">
+            <h4 className="font-semibold">Fleet information</h4>
+            <p className="mt-1 text-sm text-muted">
+              Update the vehicle assigned to this rider.
+            </p>
+          </div>
+          <Select
+            label="Vehicle type"
+            name="vehicleType"
+            selectedKey={editVehicleType}
+            onSelectionChange={(key) => setEditVehicleType(String(key))}
+            options={vehicleTypes.map((key) => ({
+              key,
+              label: key.replaceAll("_", " "),
+            }))}
+          />
+          <EditField
+            label="Vehicle registration date"
+            name="vehicleRegistrationDate"
+            type="date"
+            defaultValue={profile.vehicleRegistrationDate.slice(0, 10)}
+          />
+          <EditField
+            label="Vehicle brand / model"
+            name="vehicleBrand"
+            defaultValue={profile.vehicleBrand}
+            required={motorizedVehicleTypes.has(editVehicleType)}
+          />
+          <EditField
+            label="Plate number"
+            name="plateNumber"
+            defaultValue={profile.plateNumber}
+            required={motorizedVehicleTypes.has(editVehicleType)}
+          />
+          <div className="sm:col-span-2 mt-2 border-t border-border pt-4">
+            <h4 className="font-semibold">Guarantor information</h4>
+          </div>
+          <EditField
+            label="Guarantor name"
+            name="guarantorName"
+            defaultValue={profile.guarantorName}
+          />
+          <EditField
+            label="Guarantor phone"
+            name="guarantorPhone"
+            defaultValue={profile.guarantorPhone}
+          />
+          <EditField
+            label="Guarantor email"
+            name="guarantorEmail"
+            type="email"
+            defaultValue={profile.guarantorEmail}
+            required={false}
+          />
           <EditField
             label="Guarantor NIN"
             name="guarantorNin"
@@ -470,6 +579,24 @@ const documentTypes = [
   ["VEHICLE_REGISTRATION", "Vehicle registration document"],
   ["PARKING_PERMIT", "Parking permit"],
 ] as const;
+
+const vehicleTypes = [
+  "FOOT",
+  "BICYCLE",
+  "MOTORCYCLE",
+  "TRICYCLE",
+  "VAN",
+  "TRUCK",
+  "LONG_TRUCK",
+] as const;
+
+const motorizedVehicleTypes = new Set([
+  "MOTORCYCLE",
+  "TRICYCLE",
+  "VAN",
+  "TRUCK",
+  "LONG_TRUCK",
+]);
 
 function EditField({
   label,

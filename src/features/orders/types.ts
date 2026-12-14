@@ -125,4 +125,5 @@ export interface PricingQuote {
   finalAmountMinor: number;
   currency: string;
   expiresAt: string;
+  pricingInput?: { deliveryType?: "last_mile" | "interstate" };
 }
