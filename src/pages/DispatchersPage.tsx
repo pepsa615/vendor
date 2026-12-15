@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  Download,
   Plus,
   UserRoundCheck,
   UserRoundMinus,
@@ -9,7 +10,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { apiRequest } from "../api/client.ts";
+import { apiDownload, apiRequest } from "../api/client.ts";
 import {
   Alert,
   Badge,
@@ -50,6 +51,15 @@ export default function DispatchersPage() {
       ),
   });
   const stats = query.data?.stats;
+  const exportDirectory = async () => {
+    const blob = await apiDownload(`/people/dispatchers/export.csv?search=${encodeURIComponent(search)}&status=${status}`);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "vendor-directory.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
@@ -59,12 +69,21 @@ export default function DispatchersPage() {
             Onboard your fleet and monitor Pepsa compliance approval.
           </p>
         </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+        <button
+          type="button"
+          onClick={() => void exportDirectory()}
+          className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold hover:bg-surface-2 sm:flex-none"
+        >
+          <Download className="size-4" /> Export directory
+        </button>
         <Link
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-brand bg-brand px-3 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 sm:w-auto"
           to="/people/dispatchers/new"
         >
           <Plus className="size-4" /> Add dispatcher
         </Link>
+        </div>
       </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(
@@ -176,7 +195,12 @@ export default function DispatchersPage() {
                   </Td>
                   <Td>
                     {dispatcher.external ? (
-                      <span className="text-xs font-medium text-muted">Imported rider</span>
+                      <Link
+                        className="font-semibold text-brand hover:underline"
+                        to={`/people/dispatchers/${dispatcher.id}`}
+                      >
+                        Edit details
+                      </Link>
                     ) : (
                       <Link
                         className="font-semibold text-brand hover:underline"
