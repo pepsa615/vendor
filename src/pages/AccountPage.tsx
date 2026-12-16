@@ -20,7 +20,7 @@ import {
   Wifi,
   Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiDownload, apiRequest } from "../api/client.ts";
 import { BankLogo, PepsaRailLogo } from "../components/account/BankLogo.tsx";
@@ -619,6 +619,10 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
   const [token, setToken] = useState("");
   const [enquiry, setEnquiry] = useState<EnquiryResult | null>(null);
   const [enquiryError, setEnquiryError] = useState("");
+  // Keep one idempotency key for the whole authorization attempt. If the
+  // response is lost after the provider accepts the transfer, retrying must
+  // replay the same transfer rather than create a second debit.
+  const transferKey = useRef(idempotency());
 
   const banks = useQuery({
     queryKey: ["banks"],
@@ -668,7 +672,7 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
     mutationFn: (challengeToken: string) =>
       apiRequest("/account/transfers", {
         method: "POST",
-        headers: { "idempotency-key": idempotency() },
+        headers: { "idempotency-key": transferKey.current },
         body: JSON.stringify({
           scope,
           amountMinor: Math.round(Number(amount) * 100),
@@ -699,6 +703,7 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
       setBankSearch("");
       setAmount("");
       setToken("");
+      transferKey.current = idempotency();
       setEnquiry(null);
       setEnquiryError("");
     }
