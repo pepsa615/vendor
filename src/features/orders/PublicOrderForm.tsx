@@ -51,9 +51,10 @@ export type PublicCheckoutOrder = {
 };
 
 const STEPS: Array<{ label: string; icon: LucideIcon }> = [
-  { label: "Contacts", icon: Users },
   { label: "Route", icon: Route },
   { label: "Parcel", icon: Package },
+  { label: "Quote", icon: Receipt },
+  { label: "Contacts", icon: Users },
   { label: "Confirm", icon: Receipt },
 ];
 
@@ -135,19 +136,23 @@ export function PublicOrderForm({
 
   const next = () => {
     if (!validatePanel()) return;
-    if (step === 1 && (!pickupReady || !deliveryReady)) {
+    if (step === 0 && (!pickupReady || !deliveryReady)) {
       setError(
         "Select pickup and delivery addresses from search, then confirm state.",
       );
       return;
     }
-    if (step === 2 && (!category || !handling || !inspectionConsent)) {
+    if (step === 1 && (!category || !handling || !inspectionConsent)) {
       setError(
         "Parcel category, handling, and package inspection consent are required.",
       );
       return;
     }
-    if (step === 2) {
+    if (step === 1) {
+      void requestQuote();
+      return;
+    }
+    if (step === 3) {
       setReview({
         route: formRef.current
           ? `${formatLocationSummary(readLocationFromForm(new FormData(formRef.current), "pickup"))} → ${formatLocationSummary(readLocationFromForm(new FormData(formRef.current), "delivery"))}`
@@ -175,6 +180,7 @@ export function PublicOrderForm({
         },
       );
       setQuote(created);
+      setStep(2);
     } catch (reason) {
       setError(
         (reason as { message?: string }).message ?? "Unable to calculate price",
@@ -211,7 +217,8 @@ export function PublicOrderForm({
     }
   };
 
-  const locked = Boolean(quote);
+  // Contacts are entered after the quote; they do not affect pricing.
+  const locked = false;
 
   useEffect(() => {
     if (locked) {
@@ -267,7 +274,7 @@ export function PublicOrderForm({
       {error && <Alert tone="danger">{error}</Alert>}
 
       <StepPanel
-        step={0}
+        step={3}
         current={step}
         title="Who is sending and receiving?"
         copy="We use these details for pickup coordination and delivery updates."
@@ -307,7 +314,7 @@ export function PublicOrderForm({
       </StepPanel>
 
       <StepPanel
-        step={1}
+        step={0}
         current={step}
         title="Pickup and delivery route"
         copy="Same-city delivery only. Search Nigerian addresses with Google, then pick the exact match."
@@ -334,7 +341,7 @@ export function PublicOrderForm({
       </StepPanel>
 
       <StepPanel
-        step={2}
+        step={1}
         current={step}
         title="Parcel details"
         copy="Choose how the package travels and what we are carrying."
@@ -442,8 +449,29 @@ export function PublicOrderForm({
       </StepPanel>
 
       <section
-        data-public-order-step="3"
-        hidden={step !== 3}
+        data-public-order-step="2"
+        hidden={step !== 2}
+        className="space-y-5"
+      >
+        <div>
+          <h3 className="text-lg font-semibold">Your delivery quote</h3>
+          <p className="mt-1 text-sm text-muted">Review the vendor price before entering sender and recipient details.</p>
+        </div>
+        {quote ? (
+          <Card size="sm">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <StatCard label="Distance" value={`${(quote.distanceMetres / 1000).toFixed(2)} km`} tone="info" />
+              <StatCard label="Discount" value={`${(quote.discountBps / 100).toFixed(2)}%`} tone="neutral" />
+              <StatCard label="Total due" value={formatNgnMinor(quote.finalAmountMinor)} tone="brand" />
+            </div>
+            <p className="mt-3 text-xs text-muted">Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</p>
+          </Card>
+        ) : <Alert tone="warning">No quote available. Return to parcel details and try again.</Alert>}
+      </section>
+
+      <section
+        data-public-order-step="4"
+        hidden={step !== 4}
         className="space-y-5"
       >
         <div>

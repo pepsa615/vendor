@@ -26,7 +26,7 @@ export default function SettingsPage() {
           { tierNumber: 1, minMetres: 0, maxMetres: 5000, discountBps: 0 },
           { tierNumber: 2, minMetres: 5000, maxMetres: 10000, discountBps: 0 },
           { tierNumber: 3, minMetres: 10000, maxMetres: 15000, discountBps: 0 },
-          { tierNumber: 4, minMetres: 15000, maxMetres: 25000, discountBps: 0 },
+          { tierNumber: 4, minMetres: 15000, maxMetres: 2147483647, discountBps: 0 },
         ];
   return (
     <section>
@@ -52,7 +52,9 @@ export default function SettingsPage() {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             const maxima = defaults.map((_, index) =>
-              Math.round(Number(data.get(`max-${index}`)) * 1000),
+              index === defaults.length - 1
+                ? 2147483647
+                : Math.round(Number(data.get(`max-${index}`)) * 1000),
             );
             const tiers = defaults.map((_, index) => ({
               tierNumber: index + 1,
@@ -130,10 +132,11 @@ export default function SettingsPage() {
                 <FormField label="To (km)">
                   <Input
                     name={`max-${index}`}
-                    type="number"
+                    type={index === defaults.length - 1 ? "text" : "number"}
                     min="0.001"
                     step="0.001"
-                    defaultValue={tier.maxMetres / 1000}
+                    value={index === defaults.length - 1 ? "∞" : tier.maxMetres / 1000}
+                    readOnly={index === defaults.length - 1}
                     required
                   />
                 </FormField>
@@ -154,7 +157,7 @@ export default function SettingsPage() {
                 >
                   {index < defaults.length - 1
                     ? `Applies from ${tier.minMetres / 1000} km inclusive up to ${tier.maxMetres / 1000} km exclusive.`
-                    : `Applies from ${tier.minMetres / 1000} km through ${tier.maxMetres / 1000} km inclusive.`}
+                    : `Applies from ${tier.minMetres / 1000} km onwards with no upper distance limit.`}
                 </p>
               </div>
             ))}
