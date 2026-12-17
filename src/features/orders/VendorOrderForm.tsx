@@ -112,11 +112,11 @@ export function VendorOrderForm({
           delivery,
           orderType: category,
           handling,
-          declaredValue: Number(value("itemValue")),
-          lengthCm: Number(value("itemLength")),
-          widthCm: Number(value("itemWidth")),
-          heightCm: Number(value("itemHeight")),
-          weightKg: Number(value("itemWeight")),
+          ...(value("itemValue") ? { declaredValue: Number(value("itemValue")) } : {}),
+          ...(value("itemLength") ? { lengthCm: Number(value("itemLength")) } : {}),
+          ...(value("itemWidth") ? { widthCm: Number(value("itemWidth")) } : {}),
+          ...(value("itemHeight") ? { heightCm: Number(value("itemHeight")) } : {}),
+          ...(value("itemWeight") ? { weightKg: Number(value("itemWeight")) } : {}),
           quantity: Number(value("itemQuantity")),
           inspectionConsent,
           itemDescription: value("itemDescription"),
@@ -379,13 +379,14 @@ export function VendorOrderForm({
           onSelectionChange={(key) => setHandling(String(key))}
           options={[...HANDLING_OPTIONS]}
         />
-        <OrderInput name="itemDescription" label="Item description" />
+        <OrderInput name="itemDescription" label="Item description" required={false} />
         <OrderInput
           name="itemValue"
           label="Value (NGN)"
           type="number"
           min="0"
           step="0.01"
+          required={false}
         />
         <OrderInput
           name="itemLength"
@@ -394,6 +395,7 @@ export function VendorOrderForm({
           min="0.1"
           max="1000"
           step="0.1"
+          required={false}
         />
         <OrderInput
           name="itemWidth"
@@ -402,6 +404,7 @@ export function VendorOrderForm({
           min="0.1"
           max="1000"
           step="0.1"
+          required={false}
         />
         <OrderInput
           name="itemHeight"
@@ -410,6 +413,7 @@ export function VendorOrderForm({
           min="0.1"
           max="1000"
           step="0.1"
+          required={false}
         />
         <OrderInput
           name="itemWeight"
@@ -417,6 +421,7 @@ export function VendorOrderForm({
           type="number"
           min="0.01"
           step="0.01"
+          required={false}
         />
         <OrderInput
           name="itemQuantity"
