@@ -39,6 +39,11 @@ export default function LoginPage() {
               String(data.get("password")),
             );
             const from = (location.state as { from?: string } | null)?.from;
+            if (session.vendor.status === "EMAIL_PENDING") {
+              sessionStorage.setItem("pepsa-registration-email", String(data.get("email")));
+              navigate("/verify-email", { replace: true });
+              return;
+            }
             navigate(
               from ??
                 (session.vendor.status === "APPROVED"

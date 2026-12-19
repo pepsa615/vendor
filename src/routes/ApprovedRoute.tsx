@@ -7,6 +7,9 @@ export function ApprovedRoute() {
     return (
       <Navigate
         to={
+          session.vendor.status === "EMAIL_PENDING"
+            ? "/verify-email"
+            :
           session.vendor.status === "IN_PROGRESS" ||
           session.vendor.status === "REJECTED"
             ? "/onboarding/details"
