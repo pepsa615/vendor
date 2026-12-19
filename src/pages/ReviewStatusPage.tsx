@@ -8,6 +8,11 @@ export default function ReviewStatusPage() {
   if (!session) return <Navigate to="/login" replace />;
   if (session.vendor.status === "APPROVED")
     return <Navigate to="/dashboard" replace />;
+  if (
+    session.vendor.status === "IN_PROGRESS" ||
+    session.vendor.status === "EMAIL_PENDING"
+  )
+    return <Navigate to="/onboarding/details" replace />;
   const rejected = session.vendor.status === "REJECTED";
   return (
     <main className="grid min-h-screen place-items-center bg-white p-6">
