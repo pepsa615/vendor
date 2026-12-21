@@ -584,6 +584,7 @@ const vehicleTypes = [
   "FOOT",
   "BICYCLE",
   "MOTORCYCLE",
+  "CAR",
   "TRICYCLE",
   "VAN",
   "TRUCK",
@@ -592,6 +593,7 @@ const vehicleTypes = [
 
 const motorizedVehicleTypes = new Set([
   "MOTORCYCLE",
+  "CAR",
   "TRICYCLE",
   "VAN",
   "TRUCK",

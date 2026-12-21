@@ -19,6 +19,7 @@ const vehicles = [
   "FOOT",
   "BICYCLE",
   "MOTORCYCLE",
+  "CAR",
   "TRICYCLE",
   "VAN",
   "TRUCK",
@@ -26,6 +27,7 @@ const vehicles = [
 ];
 const motorized = new Set([
   "MOTORCYCLE",
+  "CAR",
   "TRICYCLE",
   "VAN",
   "TRUCK",
