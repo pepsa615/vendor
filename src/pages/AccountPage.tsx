@@ -372,223 +372,241 @@ function WalletView() {
   >(null);
   const [vasType, setVasType] = useState<VasType>("airtime");
   const [fundDetailsCopied, setFundDetailsCopied] = useState(false);
-  if (summary.isLoading) return <Skeleton className="mt-6 h-48" />;
-  if (!summary.data)
-    return (
-      <Alert tone="danger" title="Wallet unavailable">
-        Try again shortly.
-      </Alert>
-    );
-  const w = summary.data.wallet;
-  const fundDetailsText = [
-    `Account name: ${w.account.account_name}`,
-    `Account number: ${w.account.account_number}`,
-    `Bank: ${w.account.bank_name}`,
-  ].join("\n");
+  const w = summary.data?.wallet;
+  const fundDetailsText = w
+    ? [
+        `Account name: ${w.account.account_name}`,
+        `Account number: ${w.account.account_number}`,
+        `Bank: ${w.account.bank_name}`,
+      ].join("\n")
+    : "";
   const copyFundDetails = async () => {
     await navigator.clipboard.writeText(fundDetailsText);
     setFundDetailsCopied(true);
     window.setTimeout(() => setFundDetailsCopied(false), 2_000);
   };
+  // The transfer/VAS/PIN modals stay mounted outside the summary
+  // loading/error branches below: a wallet-summary refetch must never
+  // unmount an open modal and wipe an in-progress transfer form.
   return (
-    <div className="mt-6 space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card>
-          <p className="text-sm text-muted">Wallet balance</p>
-          <p className="mt-3 text-3xl font-bold text-foreground">
-            {moneyString(w.balance)}
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <p className="text-muted">Account number</p>
-              <p className="font-semibold text-foreground">
-                {w.account.account_number}
+    <>
+      {!w ? (
+        summary.isLoading ? (
+          <Skeleton className="mt-6 h-48" />
+        ) : (
+          <Alert tone="danger" title="Wallet unavailable">
+            Try again shortly.
+          </Alert>
+        )
+      ) : (
+        <div className="mt-6 space-y-6">
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <Card>
+              <p className="text-sm text-muted">Wallet balance</p>
+              <p className="mt-3 text-3xl font-bold text-foreground">
+                {moneyString(w.balance)}
               </p>
-            </div>
-            <div>
-              <p className="text-muted">Bank</p>
-              <p className="font-semibold text-foreground">
-                {w.account.bank_name}
-              </p>
-            </div>
-            <div className="col-span-2">
-              <p className="text-muted">Account name</p>
-              <p className="font-semibold text-foreground">
-                {w.account.account_name}
-              </p>
-            </div>
+              <div className="mt-8 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-muted">Account number</p>
+                  <p className="font-semibold text-foreground">
+                    {w.account.account_number}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted">Bank</p>
+                  <p className="font-semibold text-foreground">
+                    {w.account.bank_name}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-muted">Account name</p>
+                  <p className="font-semibold text-foreground">
+                    {w.account.account_name}
+                  </p>
+                </div>
+              </div>
+            </Card>
+            <Card>
+              <h2 className="font-semibold">Wallet actions</h2>
+              <div className="mt-4 grid gap-3">
+                <Button onClick={() => setModal("fund")} variant="secondary">
+                  <Banknote className="size-4" />
+                  Add funds
+                </Button>
+                <Button onClick={() => setModal("transfer")}>
+                  <Send className="size-4" />
+                  Transfer out
+                </Button>
+                <Button onClick={() => setModal("pin")} variant="ghost">
+                  Set or reset transaction PIN
+                </Button>
+              </div>
+            </Card>
           </div>
-        </Card>
-        <Card>
-          <h2 className="font-semibold">Wallet actions</h2>
-          <div className="mt-4 grid gap-3">
-            <Button onClick={() => setModal("fund")} variant="secondary">
-              <Banknote className="size-4" />
-              Add funds
-            </Button>
-            <Button onClick={() => setModal("transfer")}>
-              <Send className="size-4" />
-              Transfer out
-            </Button>
-            <Button onClick={() => setModal("pin")} variant="ghost">
-              Set or reset transaction PIN
-            </Button>
-          </div>
-        </Card>
-      </div>
-      <Card>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Pay &amp; recharge</h2>
-            <p className="mt-1 text-sm text-muted">
-              Everyday services paid directly from your Pepsa wallet.
+          <Card>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Pay &amp; recharge</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Everyday services paid directly from your Pepsa wallet.
+                </p>
+              </div>
+              <Badge tone="success" dot>
+                Secure wallet payment
+              </Badge>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {VAS_SERVICES.map(
+                ({ key, label, description, icon: Icon, accent }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setVasType(key);
+                      setModal("vas");
+                    }}
+                    className="group rounded-xl border border-border bg-panel p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <span
+                      className={`grid size-10 place-items-center rounded-xl ${accent}`}
+                    >
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span className="mt-4 flex items-center justify-between gap-2 font-semibold">
+                      {label}
+                      <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand" />
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-muted">
+                      {description}
+                    </span>
+                  </button>
+                ),
+              )}
+            </div>
+          </Card>
+          <Card>
+            <h2 className="mb-4 font-semibold">Statement of account</h2>
+            <Table>
+              <THead>
+                <Tr>
+                  <Th>Transaction</Th>
+                  <Th>Date</Th>
+                  <Th>Description</Th>
+                  <Th>Depositor / recipient</Th>
+                  <Th>Amount</Th>
+                  <Th>Status</Th>
+                  <Th>Receipt</Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {(statement.data?.data ?? []).map((t) => (
+                  <Tr key={t.transaction_id}>
+                    <Td>
+                      <Link
+                        className="font-semibold text-brand hover:underline"
+                        to={`/account/transactions/${t.transaction_id}`}
+                      >
+                        {t.transaction_id.slice(0, 8)}
+                      </Link>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        <Badge
+                          tone={
+                            t.direction.toLowerCase() === "credit"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {t.direction.toLowerCase() === "credit"
+                            ? "Credit"
+                            : "Debit"}
+                        </Badge>
+                        <Badge>{t.type.replaceAll("_", " ")}</Badge>
+                      </div>
+                    </Td>
+                    <Td>{new Date(t.created_at).toLocaleString()}</Td>
+                    <Td>{t.narration ?? t.type}</Td>
+                    <Td>
+                      {[
+                        t.destination?.account_name,
+                        t.destination?.account_number,
+                        t.destination?.bank_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") ||
+                        t.counterparty_account_number ||
+                        "—"}
+                    </Td>
+                    <Td>{moneyString(t.amount)}</Td>
+                    <Td>
+                      <Badge
+                        tone={t.status === "successful" ? "success" : "warning"}
+                      >
+                        {t.status}
+                      </Badge>
+                    </Td>
+                    <Td>
+                      <Link
+                        className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                        to={`/account/transactions/${t.transaction_id}`}
+                      >
+                        View details
+                        <ChevronRight className="size-3.5" />
+                      </Link>
+                    </Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </Table>
+          </Card>
+          <Modal
+            isOpen={modal === "fund"}
+            onOpenChange={(v) => {
+              if (!v) {
+                setModal(null);
+                setFundDetailsCopied(false);
+              }
+            }}
+            title="Add funds"
+          >
+            <p className="text-sm text-muted">
+              Transfer to this account. Verified deposits appear automatically.
             </p>
-          </div>
-          <Badge tone="success" dot>
-            Secure wallet payment
-          </Badge>
+            <dl className="mt-4 space-y-3 rounded-xl border border-border bg-panel p-4 text-sm">
+              <div>
+                <dt className="text-muted">Account name</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {w.account.account_name}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Account number</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold tracking-wide text-foreground">
+                  {w.account.account_number}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Bank</dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {w.account.bank_name}
+                </dd>
+              </div>
+            </dl>
+            <Button
+              className="mt-4 w-full"
+              variant="secondary"
+              onClick={() => void copyFundDetails()}
+            >
+              {fundDetailsCopied ? (
+                <Check className="size-4" />
+              ) : (
+                <Copy className="size-4" />
+              )}
+              {fundDetailsCopied ? "Copied" : "Copy details"}
+            </Button>
+          </Modal>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {VAS_SERVICES.map(
-            ({ key, label, description, icon: Icon, accent }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setVasType(key);
-                  setModal("vas");
-                }}
-                className="group rounded-xl border border-border bg-panel p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                <span
-                  className={`grid size-10 place-items-center rounded-xl ${accent}`}
-                >
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="mt-4 flex items-center justify-between gap-2 font-semibold">
-                  {label}
-                  <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand" />
-                </span>
-                <span className="mt-1 block text-xs leading-5 text-muted">
-                  {description}
-                </span>
-              </button>
-            ),
-          )}
-        </div>
-      </Card>
-      <Card>
-        <h2 className="mb-4 font-semibold">Statement of account</h2>
-        <Table>
-          <THead>
-            <Tr>
-              <Th>Transaction</Th>
-              <Th>Date</Th>
-              <Th>Description</Th>
-              <Th>Depositor / recipient</Th>
-              <Th>Amount</Th>
-              <Th>Status</Th>
-              <Th>Receipt</Th>
-            </Tr>
-          </THead>
-          <TBody>
-            {(statement.data?.data ?? []).map((t) => (
-              <Tr key={t.transaction_id}>
-                <Td>
-                  <Link
-                    className="font-semibold text-brand hover:underline"
-                    to={`/account/transactions/${t.transaction_id}`}
-                  >
-                    {t.transaction_id.slice(0, 8)}
-                  </Link>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    <Badge tone={t.direction.toLowerCase() === "credit" ? "success" : "warning"}>
-                      {t.direction.toLowerCase() === "credit" ? "Credit" : "Debit"}
-                    </Badge>
-                    <Badge>{t.type.replaceAll("_", " ")}</Badge>
-                  </div>
-                </Td>
-                <Td>{new Date(t.created_at).toLocaleString()}</Td>
-                <Td>{t.narration ?? t.type}</Td>
-                <Td>
-                  {[
-                    t.destination?.account_name,
-                    t.destination?.account_number,
-                    t.destination?.bank_name,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") ||
-                    t.counterparty_account_number ||
-                    "—"}
-                </Td>
-                <Td>{moneyString(t.amount)}</Td>
-                <Td>
-                  <Badge
-                    tone={t.status === "successful" ? "success" : "warning"}
-                  >
-                    {t.status}
-                  </Badge>
-                </Td>
-                <Td>
-                  <Link
-                    className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
-                    to={`/account/transactions/${t.transaction_id}`}
-                  >
-                    View details
-                    <ChevronRight className="size-3.5" />
-                  </Link>
-                </Td>
-              </Tr>
-            ))}
-          </TBody>
-        </Table>
-      </Card>
-      <Modal
-        isOpen={modal === "fund"}
-        onOpenChange={(v) => {
-          if (!v) {
-            setModal(null);
-            setFundDetailsCopied(false);
-          }
-        }}
-        title="Add funds"
-      >
-        <p className="text-sm text-muted">
-          Transfer to this account. Verified deposits appear automatically.
-        </p>
-        <dl className="mt-4 space-y-3 rounded-xl border border-border bg-panel p-4 text-sm">
-          <div>
-            <dt className="text-muted">Account name</dt>
-            <dd className="mt-0.5 font-semibold text-foreground">
-              {w.account.account_name}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted">Account number</dt>
-            <dd className="mt-0.5 font-mono text-base font-semibold tracking-wide text-foreground">
-              {w.account.account_number}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted">Bank</dt>
-            <dd className="mt-0.5 font-semibold text-foreground">
-              {w.account.bank_name}
-            </dd>
-          </div>
-        </dl>
-        <Button
-          className="mt-4 w-full"
-          variant="secondary"
-          onClick={() => void copyFundDetails()}
-        >
-          {fundDetailsCopied ? (
-            <Check className="size-4" />
-          ) : (
-            <Copy className="size-4" />
-          )}
-          {fundDetailsCopied ? "Copied" : "Copy details"}
-        </Button>
-      </Modal>
+      )}
       <TransferModal open={modal === "transfer"} close={() => setModal(null)} />
       <VasModalV2
         open={modal === "vas"}
@@ -596,7 +614,7 @@ function WalletView() {
         initialType={vasType}
       />
       <PinModal open={modal === "pin"} close={() => setModal(null)} />
-    </div>
+    </>
   );
 }
 type TransferStep = "rail" | "recipient" | "amount" | "review" | "pin";
@@ -616,7 +634,9 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
   const [bank, setBank] = useState("");
   const [bankSearch, setBankSearch] = useState("");
   const [amount, setAmount] = useState("");
+  const [narration, setNarration] = useState("");
   const [token, setToken] = useState("");
+  const accountInputRef = useRef<HTMLInputElement>(null);
   const [enquiry, setEnquiry] = useState<EnquiryResult | null>(null);
   const [enquiryError, setEnquiryError] = useState("");
   // Keep one idempotency key for the whole authorization attempt. If the
@@ -683,6 +703,9 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
                   destinationAccountNumber: account,
                   destinationBankCode: bank,
                 },
+          // Narration is optional in Pepsa Pay (1-140 chars); an empty
+          // string is rejected, so omit the key entirely when blank.
+          ...(narration.trim() ? { narration: narration.trim() } : {}),
           challengeToken,
         }),
       }),
@@ -702,6 +725,7 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
       setBank("");
       setBankSearch("");
       setAmount("");
+      setNarration("");
       setToken("");
       transferKey.current = idempotency();
       setEnquiry(null);
@@ -791,7 +815,7 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
           </button>
 
           {scope === "external" && (
-            <FormField label="Bank">
+            <FormField label="Bank" as="div">
               {selectedBank ? (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
                   <span className="flex min-w-0 items-center gap-3">
@@ -835,6 +859,18 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
                             setBank(item.code);
                             setBankSearch("");
                             setEnquiry(null);
+                            // The bank list collapses on select; move
+                            // focus to the account field so the form
+                            // does not appear to clear or jump away.
+                            requestAnimationFrame(() => {
+                              accountInputRef.current?.focus({
+                                preventScroll: true,
+                              });
+                              accountInputRef.current?.scrollIntoView({
+                                block: "center",
+                                behavior: "smooth",
+                              });
+                            });
                           }}
                         >
                           <BankLogo bank={item} size={36} />
@@ -862,6 +898,7 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
 
           <FormField label="Account number" error={enquiryError || undefined}>
             <Input
+              ref={accountInputRef}
               inputMode="numeric"
               autoComplete="off"
               placeholder="10-digit account number"
@@ -933,6 +970,15 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
               onChange={(e) => setAmount(e.target.value)}
             />
           </FormField>
+          <FormField label="Narration (optional)">
+            <Input
+              maxLength={140}
+              autoComplete="off"
+              placeholder="What's this transfer for?"
+              value={narration}
+              onChange={(e) => setNarration(e.target.value)}
+            />
+          </FormField>
           <Button
             className="w-full"
             disabled={!amountOk}
@@ -969,6 +1015,14 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
               <dt className="text-muted">Account</dt>
               <dd className="text-right font-mono font-semibold">{account}</dd>
             </div>
+            {narration.trim() && (
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-muted">Narration</dt>
+                <dd className="max-w-[60%] break-words text-right font-semibold">
+                  {narration.trim()}
+                </dd>
+              </div>
+            )}
             <div className="flex items-start justify-between gap-3">
               <dt className="text-muted">Bank</dt>
               <dd className="flex items-center justify-end gap-2 font-semibold">
@@ -1094,7 +1148,7 @@ function ChoiceButtons({
   helper?: string;
 }) {
   return (
-    <FormField label={label}>
+    <FormField label={label} as="div">
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = option.key === selectedKey;
