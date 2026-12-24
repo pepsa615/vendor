@@ -66,6 +66,13 @@ const moneyString = (value?: string) =>
       }).format(Number(value))
     : "—";
 const idempotency = () => crypto.randomUUID();
+// A 502/unknown outcome means the provider may have completed the debit.
+// It must never be shown as "failed": retrying under a new key double-debits.
+const isOutcomeUnknown = (error: unknown) => {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "TRANSFER_OUTCOME_UNKNOWN" || code === "UPSTREAM_ERROR";
+};
+const PENDING_TRANSFER_KEY = "pepsa.pendingTransfer";
 const REPORT_FROM = new Date(Date.now() - 30 * 86_400_000)
   .toISOString()
   .slice(0, 10);
@@ -643,6 +650,8 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
   // response is lost after the provider accepts the transfer, retrying must
   // replay the same transfer rather than create a second debit.
   const transferKey = useRef(idempotency());
+  const [confirming, setConfirming] = useState(false);
+  const [closeWarned, setCloseWarned] = useState(false);
 
   const banks = useQuery({
     queryKey: ["banks"],
@@ -710,15 +719,58 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
         }),
       }),
     onSuccess: () => {
+      sessionStorage.removeItem(PENDING_TRANSFER_KEY);
+      setConfirming(false);
       void client.invalidateQueries({ queryKey: ["wallet-summary"] });
       void client.invalidateQueries({ queryKey: ["wallet-statement"] });
       close();
     },
-    onError: () => setToken(""),
+    onError: (error) => {
+      setToken("");
+      if (isOutcomeUnknown(error)) {
+        // Persist key + details so closing/reopening replays the SAME
+        // transfer instead of creating a second debit.
+        setConfirming(true);
+        sessionStorage.setItem(
+          PENDING_TRANSFER_KEY,
+          JSON.stringify({
+            key: transferKey.current,
+            scope,
+            account,
+            bank,
+            amount,
+            narration,
+          }),
+        );
+      } else {
+        sessionStorage.removeItem(PENDING_TRANSFER_KEY);
+        setConfirming(false);
+      }
+    },
   });
 
   useEffect(() => {
+    if (open) {
+      try {
+        const pending = JSON.parse(
+          sessionStorage.getItem(PENDING_TRANSFER_KEY) ?? "null",
+        );
+        if (pending?.key) {
+          transferKey.current = pending.key;
+          setScope(pending.scope ?? "internal");
+          setAccount(pending.account ?? "");
+          setBank(pending.bank ?? "");
+          setAmount(pending.amount ?? "");
+          setNarration(pending.narration ?? "");
+          setConfirming(true);
+          setStep("pin");
+        }
+      } catch {
+        sessionStorage.removeItem(PENDING_TRANSFER_KEY);
+      }
+    }
     if (!open) {
+      setCloseWarned(false);
       setStep("rail");
       setScope("internal");
       setAccount("");
@@ -752,7 +804,18 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
             : "Authorize transfer";
 
   return (
-    <Modal isOpen={open} onOpenChange={(v) => !v && close()} title={title}>
+    <Modal
+      isOpen={open}
+      onOpenChange={(v) => {
+        if (v) return;
+        if (confirming && !closeWarned) {
+          setCloseWarned(true);
+          return;
+        }
+        close();
+      }}
+      title={title}
+    >
       {step === "rail" && (
         <div className="space-y-3">
           <p className="text-sm text-muted">
@@ -1068,9 +1131,20 @@ function TransferModal({ open, close }: { open: boolean; close: () => void }) {
               Sending transfer…
             </div>
           )}
-          {transfer.isError && (
+          {confirming && (
+            <Alert tone="warning" title="We're confirming your transfer">
+              The payment provider has not confirmed the outcome yet, so this
+              transfer may already have gone through. Do not start a new
+              transfer. Re-enter your PIN to confirm this same transfer, or
+              check your statement first.
+              {closeWarned &&
+                " If you close now, reopening Send money will resume confirming this same transfer — it will not create a second debit."}
+            </Alert>
+          )}
+          {transfer.isError && !confirming && (
             <Alert tone="danger" title="Transfer failed">
-              Check the details and try again.
+              {(transfer.error as { message?: string } | null)?.message ??
+                "Check the details and try again."}
             </Alert>
           )}
         </div>
@@ -1377,11 +1451,12 @@ function VasModalV2({
         `We could not verify this ${type === "electricity" ? "meter" : "smartcard"}. Check the details and try again.`,
       ),
   });
+  const vasKey = useRef(idempotency());
   const buy = useMutation({
     mutationFn: () =>
       apiRequest("/account/vas/purchases", {
         method: "POST",
-        headers: { "idempotency-key": idempotency() },
+        headers: { "idempotency-key": vasKey.current },
         body: JSON.stringify({
           productType: type,
           productProvider: provider || detected.data?.network || billerId,
@@ -1394,6 +1469,7 @@ function VasModalV2({
         }),
       }),
     onSuccess: () => {
+      vasKey.current = idempotency();
       setStage("success");
       void client.invalidateQueries({ queryKey: ["wallet-summary"] });
       void client.invalidateQueries({ queryKey: ["wallet-statement"] });
@@ -1907,9 +1983,17 @@ function VasModalV2({
               <div className="mx-auto max-w-md py-10 text-center">
                 {buy.isError ? (
                   <>
-                    <Alert tone="danger" title="Payment could not be completed">
-                      Your wallet was not charged. Return to review and try
-                      again.
+                    <Alert
+                      tone={isOutcomeUnknown(buy.error) ? "warning" : "danger"}
+                      title={
+                        isOutcomeUnknown(buy.error)
+                          ? "We're confirming your payment"
+                          : "Payment could not be completed"
+                      }
+                    >
+                      {isOutcomeUnknown(buy.error)
+                        ? "The provider has not confirmed the outcome yet, so you may already have been charged. Do not buy again — return to review and re-authorize this same purchase, or check your statement first."
+                        : "Your wallet was not charged. Return to review and try again."}
                     </Alert>
                     <Button
                       className="mt-4 w-full"
@@ -2122,6 +2206,7 @@ export function VasModal({
       ),
     enabled: open && utility && Boolean(billerId),
   });
+  const vasKey = useRef(idempotency());
   const buy = useMutation({
     mutationFn: async () => {
       const validation = utility
@@ -2139,7 +2224,7 @@ export function VasModal({
         : undefined;
       return apiRequest("/account/vas/purchases", {
         method: "POST",
-        headers: { "idempotency-key": idempotency() },
+        headers: { "idempotency-key": vasKey.current },
         body: JSON.stringify({
           productType: type,
           productProvider: provider || detected.data?.network || billerId,
@@ -2154,6 +2239,7 @@ export function VasModal({
       });
     },
     onSuccess: () => {
+      vasKey.current = idempotency();
       void client.invalidateQueries({ queryKey: ["wallet-summary"] });
       void client.invalidateQueries({ queryKey: ["wallet-statement"] });
       close();
