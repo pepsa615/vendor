@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, X } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { apiRequest } from "../api/client.ts";
+import { apiRequest, apiUpload } from "../api/client.ts";
 import { AuthShell, StepProgress } from "../components/shared/AuthShell.tsx";
 import {
   Alert,
@@ -358,7 +358,9 @@ function DetailsForm({
                   required
                 />
               </FormField>
-            ) : name === "homeAddress" || name === "businessAddress" || name === "registeredAddress" ? (
+            ) : name === "homeAddress" ||
+              name === "businessAddress" ||
+              name === "registeredAddress" ? (
               <FormField label={label}>
                 <Input
                   name={name}
@@ -600,6 +602,13 @@ function DirectorsForm({
     </>
   );
 }
+type DocumentUploadState = {
+  status: "uploading" | "uploaded" | "failed";
+  progress: number;
+  fileName?: string;
+  error?: string;
+};
+
 function DocumentsForm({
   company,
   application,
@@ -609,8 +618,23 @@ function DocumentsForm({
   application: Application;
   onComplete: () => void;
 }) {
-  const [uploads, setUploads] = useState<Set<string>>(new Set());
-  const [uploaded, setUploaded] = useState<Set<string>>(new Set());
+  // Seed from the server so documents uploaded in an earlier session (or
+  // before a reload) still show as uploaded instead of looking missing.
+  const [states, setStates] = useState<Record<string, DocumentUploadState>>(
+    () =>
+      Object.fromEntries(
+        application.documents
+          .filter((document) => document.status === "CLEAN")
+          .map((document) => [
+            `${document.ownerId ?? "base"}:${document.documentType}`,
+            {
+              status: "uploaded" as const,
+              progress: 100,
+              fileName: document.originalName,
+            },
+          ]),
+      ),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const base = company
@@ -625,6 +649,28 @@ function DocumentsForm({
         ["PROOF_OF_ADDRESS", "Proof of Address: Utility Bill"],
         ["HEADSHOT", "Passport: Headshot"],
       ];
+  const directorFields = [
+    ["PROOF_OF_ID", "Proof of ID"],
+    ["PROOF_OF_ADDRESS", "Proof of Address"],
+    ["HEADSHOT", "Passport: Headshot"],
+  ];
+  const required: Array<{ key: string; label: string }> = [
+    ...base.map(([type, label]) => ({ key: `base:${type}`, label })),
+    ...(company
+      ? application.directors.flatMap((d) =>
+          directorFields.map(([type, label]) => ({
+            key: `${d.id}:${type}`,
+            label: `${label} (${d.firstName} ${d.lastName})`,
+          })),
+        )
+      : []),
+  ];
+  const missing = required.filter(
+    ({ key }) => states[key]?.status !== "uploaded",
+  );
+  const uploading = Object.values(states).some(
+    (state) => state.status === "uploading",
+  );
   const upload = async (
     type: string,
     file: File,
@@ -632,7 +678,10 @@ function DocumentsForm({
     ownerId?: string,
   ) => {
     const uploadKey = `${ownerId ?? "base"}:${type}`;
-    setUploads((current) => new Set(current).add(uploadKey));
+    setStates((current) => ({
+      ...current,
+      [uploadKey]: { status: "uploading", progress: 0, fileName: file.name },
+    }));
     setError("");
     const body = new FormData();
     body.set("file", file);
@@ -640,23 +689,45 @@ function DocumentsForm({
     body.set("ownerType", ownerType);
     if (ownerId) body.set("ownerId", ownerId);
     try {
-      await apiRequest("/onboarding/documents", { method: "POST", body });
-      setUploaded((current) => new Set(current).add(uploadKey));
+      await apiUpload("/onboarding/documents", body, (progress) =>
+        setStates((current) =>
+          current[uploadKey]?.status === "uploading"
+            ? {
+                ...current,
+                [uploadKey]: { ...current[uploadKey], progress },
+              }
+            : current,
+        ),
+      );
+      setStates((current) => ({
+        ...current,
+        [uploadKey]: {
+          status: "uploaded",
+          progress: 100,
+          fileName: file.name,
+        },
+      }));
     } catch (value) {
-      setError((value as { message?: string }).message ?? "Upload failed");
-    } finally {
-      setUploads((current) => {
-        const next = new Set(current);
-        next.delete(uploadKey);
-        return next;
-      });
+      setStates((current) => ({
+        ...current,
+        [uploadKey]: {
+          status: "failed",
+          progress: 0,
+          fileName: file.name,
+          error:
+            (value as { message?: string }).message ??
+            "Upload failed. Please try again.",
+        },
+      }));
     }
   };
   return (
     <>
       <h1 className="text-[2rem] font-bold leading-tight">Upload Documents</h1>
       <p className="mt-2 text-sm text-muted">
-        Files must be JPG, PNG or PDF and no larger than 15 MB.
+        Files must be JPG, PNG, WebP, HEIC or PDF and no larger than 15 MB. Each
+        document uploads as soon as you choose it — wait for “Uploaded
+        successfully” before submitting.
       </p>
       {error && (
         <Alert className="mt-4" tone="danger">
@@ -668,8 +739,7 @@ function DocumentsForm({
           title={company ? "Business Documents" : "Personal Documents"}
           fields={base}
           ownerType={company ? "BUSINESS" : "INDIVIDUAL"}
-          uploads={uploads}
-          uploaded={uploaded}
+          states={states}
           upload={upload}
         />
         {company &&
@@ -677,23 +747,23 @@ function DocumentsForm({
             <DocumentGroup
               key={d.id}
               title={`${d.firstName} ${d.lastName} — Director Documents`}
-              fields={[
-                ["PROOF_OF_ID", "Proof of ID"],
-                ["PROOF_OF_ADDRESS", "Proof of Address"],
-                ["HEADSHOT", "Passport: Headshot"],
-              ]}
+              fields={directorFields}
               ownerType="DIRECTOR"
               ownerId={d.id}
-              uploads={uploads}
-              uploaded={uploaded}
+              states={states}
               upload={upload}
             />
           ))}
       </div>
+      {missing.length > 0 && (
+        <p className="mt-5 text-sm text-muted" role="status">
+          Still needed: {missing.map(({ label }) => label).join(", ")}.
+        </p>
+      )}
       <Button
         className="mx-auto mt-5 w-72"
         loading={submitting}
-        disabled={submitting || uploads.size > 0}
+        disabled={submitting || uploading || missing.length > 0}
         onClick={async () => {
           setSubmitting(true);
           try {
@@ -718,16 +788,14 @@ function DocumentGroup({
   fields,
   ownerType,
   ownerId,
-  uploads,
-  uploaded,
+  states,
   upload,
 }: {
   title: string;
   fields: string[][];
   ownerType: string;
   ownerId?: string;
-  uploads: Set<string>;
-  uploaded: Set<string>;
+  states: Record<string, DocumentUploadState>;
   upload: (
     type: string,
     file: File,
@@ -741,20 +809,61 @@ function DocumentGroup({
       <div className="grid gap-5 sm:grid-cols-2">
         {fields.map(([type, label]) => {
           const uploadKey = `${ownerId ?? "base"}:${type}`;
-          const isUploading = uploads.has(uploadKey);
-          const isUploaded = uploaded.has(uploadKey);
-          return <FormField key={type} label={label}>
-            <FileInput
-              accept=".jpg,.jpeg,.png,.pdf"
-              disabled={isUploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void upload(type, file, ownerType, ownerId);
-              }}
-            />
-            {isUploading ? <div className="mt-2 h-1.5 overflow-hidden rounded bg-neutral-200" role="progressbar" aria-label={`${label} upload in progress`}><div className="h-full w-2/3 animate-pulse rounded bg-brand" /></div> : null}
-            {isUploaded ? <p className="mt-2 text-xs font-medium text-success">Uploaded successfully</p> : null}
-          </FormField>
+          const state = states[uploadKey];
+          const isUploading = state?.status === "uploading";
+          return (
+            <FormField key={type} as="div" label={label}>
+              <FileInput
+                accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,image/*,application/pdf"
+                helperText="JPG, PNG, WebP, HEIC or PDF"
+                disabled={isUploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  // Reset so re-choosing the same file after a failure
+                  // still fires onChange and retries the upload.
+                  event.target.value = "";
+                  if (file) void upload(type, file, ownerType, ownerId);
+                }}
+              />
+              {isUploading ? (
+                <div className="mt-2">
+                  <div
+                    className="h-2 overflow-hidden rounded bg-neutral-200"
+                    role="progressbar"
+                    aria-label={`${label} upload progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={state.progress}
+                  >
+                    <div
+                      className="h-full rounded bg-brand transition-[width] duration-200"
+                      style={{ width: `${state.progress}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted" role="status">
+                    Uploading {state.fileName}… {state.progress}%
+                  </p>
+                </div>
+              ) : null}
+              {state?.status === "uploaded" ? (
+                <p
+                  className="mt-2 text-xs font-medium text-success"
+                  role="status"
+                >
+                  Uploaded successfully
+                  {state.fileName ? ` — ${state.fileName}` : ""}
+                </p>
+              ) : null}
+              {state?.status === "failed" ? (
+                <p
+                  className="mt-2 text-xs font-medium text-danger"
+                  role="alert"
+                >
+                  Upload failed: {state.error} Choose the file again to retry.
+                </p>
+              ) : null}
+            </FormField>
+          );
         })}
       </div>
     </Card>

@@ -128,3 +128,60 @@ export async function apiDownload(path: string): Promise<Blob> {
   if (!response.ok) throw new Error("Unable to download file");
   return response.blob();
 }
+
+/** Multipart upload with real progress reporting (fetch cannot report it). */
+export function apiUpload<T>(
+  path: string,
+  body: FormData,
+  onProgress: (percent: number) => void,
+): Promise<T> {
+  const send = (retryAuth: boolean): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${baseUrl}${path}`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("accept", "application/json");
+      xhr.setRequestHeader("x-request-id", crypto.randomUUID());
+      if (accessToken)
+        xhr.setRequestHeader("authorization", `Bearer ${accessToken}`);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable)
+          onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onerror = () =>
+        reject({
+          code: "NETWORK_ERROR",
+          message: "Upload failed. Check your connection and try again.",
+          requestId: "unknown",
+        } satisfies ApiError);
+      xhr.onload = () => {
+        let parsed: { error?: ApiError } | null = null;
+        try {
+          parsed = JSON.parse(xhr.responseText) as { error?: ApiError };
+        } catch {
+          parsed = null;
+        }
+        if (xhr.status === 401 && retryAuth && !path.startsWith("/auth/")) {
+          void refresh().then((ok) =>
+            ok ? send(false).then(resolve, reject) : reject(parsed?.error),
+          );
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress(100);
+          resolve(parsed as T);
+        } else {
+          reject(
+            parsed?.error ??
+              ({
+                code: "NETWORK_ERROR",
+                message: "Upload failed. Please try again.",
+                requestId: "unknown",
+              } satisfies ApiError),
+          );
+        }
+      };
+      xhr.send(body);
+    });
+  return send(true);
+}
