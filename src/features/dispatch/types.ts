@@ -51,7 +51,9 @@ export interface Dispatch {
       id: string;
       publicReference: string;
       amountMinor?: number;
-      source: "VENDOR_DIRECT" | "CUSTOMER_LINK";
+      source: "VENDOR_DIRECT" | "CUSTOMER_LINK" | "EXTERNAL_PARTNER";
+      partnerId?: string;
+      partnerName?: string;
       paymentStatus: string;
       receiver: { name?: string; phone?: string; email?: string };
       itemDescription: string;

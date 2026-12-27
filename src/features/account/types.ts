@@ -28,7 +28,8 @@ export interface WalletSummary {
 }
 export interface SettlementEntry {
   id: string;
-  source: "RIDER_FULFILLED" | "CUSTOMER_LINK";
+  source: "RIDER_FULFILLED" | "CUSTOMER_LINK" | "EXTERNAL_PARTNER";
+  partnerId?: string;
   sourceReference: string;
   counterpartyName?: string;
   totalAmountMinor: number;

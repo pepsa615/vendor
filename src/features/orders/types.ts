@@ -19,7 +19,11 @@ export interface CheckoutDetails {
 export interface VendorOrder {
   id: string;
   publicReference: string;
-  source: "VENDOR_DIRECT" | "CUSTOMER_LINK";
+  source: "VENDOR_DIRECT" | "CUSTOMER_LINK" | "EXTERNAL_PARTNER";
+  partnerId?: string;
+  partnerName?: string;
+  externalReference?: string;
+  generationBatchId?: string;
   status: string;
   paymentStatus: string;
   orderType: string;
@@ -58,6 +62,12 @@ export interface VendorOrder {
   }>;
   createdAt: string;
 }
+
+export const ORDER_SOURCE_LABELS: Record<VendorOrder["source"], string> = {
+  VENDOR_DIRECT: "In-house",
+  CUSTOMER_LINK: "Customer link",
+  EXTERNAL_PARTNER: "External partner",
+};
 
 /** M5 fulfilment projected onto order.deliveryStatus (not VendorOrderStatus). */
 export const ORDER_FULFILLMENT_STATUSES = [
