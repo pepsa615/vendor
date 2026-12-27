@@ -222,3 +222,9 @@ Append entries; never rewrite historical evidence.
 - Bank selector and choice buttons no longer nest interactive controls inside a `<label>` (`FormField as="div"`); selecting a bank keeps the entered account number and focuses/scrolls to the account field. Transfer/VAS/PIN modals stay mounted across wallet-summary loading/error states so a refetch cannot wipe an in-progress transfer.
 - Added optional transfer narration (max 140 chars) on the shared amount step for Pepsa-to-Pepsa and other-bank transfers, shown on review and omitted from the payload when blank.
 - Evidence: `pnpm verify` passed governance, contract, typecheck, lint, unit tests (21, including 2 new FormField tests), production build and bundle budget; its final `format:check` fails on 18 pre-existing unformatted files untouched by this change (changed files are Prettier-clean). New Playwright coverage in `e2e/account-transfer.spec.ts` (5 tests, mobile 390x844 + desktop) lists correctly but could not execute on this VM: no browser binary is installed and the Chromium download approval timed out. Sandbox verification still required before production.
+
+## 2026-12-27 — External partner order visibility
+
+- Orders list (Customer Orders) gains an order-source filter including External partner (`source=EXTERNAL_PARTNER`), a Partner badge column, and record-only handling: external orders show their external reference and cannot be dispatched or batched.
+- Operations dispatch source filter gains External partner. Settlement ledger labels external-partner entries with the partner badge, adds a partner filter over loaded entries, recomputes totals for the filtered set, and passes `partnerId` to the settlement CSV export (reporting API supports it).
+- Evidence: TypeScript typecheck passed; unit tests 11 files / 23 tests passed (2 new). Full `pnpm verify` not run on this VM (no pnpm; contract/bundle/format gates pending) — Sandbox verification still required before production.

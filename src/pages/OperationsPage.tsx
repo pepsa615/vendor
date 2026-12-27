@@ -158,6 +158,7 @@ function DispatchOperations({ history }: { history: boolean }) {
               options={[
                 { key: "VENDOR_DIRECT", label: "In-house" },
                 { key: "CUSTOMER_LINK", label: "Customer link" },
+                { key: "EXTERNAL_PARTNER", label: "External partner" },
               ]}
             />
           </div>

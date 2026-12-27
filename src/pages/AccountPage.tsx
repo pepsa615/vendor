@@ -136,6 +136,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function SettlementView() {
   const [from, setFrom] = useState(REPORT_FROM);
   const [to, setTo] = useState(REPORT_TO);
+  const [partnerFilter, setPartnerFilter] = useState("");
   const summary = useSummary();
   const entries = useQuery({
     queryKey: ["settlements"],
@@ -157,11 +158,18 @@ function SettlementView() {
       </Alert>
     );
   const s = summary.data!;
-  const total = (entries.data ?? []).reduce(
-    (x, e) => x + e.totalAmountMinor,
-    0,
+  const partnerOptions = [
+    ...new Map(
+      (entries.data ?? [])
+        .filter((e) => e.partnerId)
+        .map((e) => [e.partnerId!, e.counterpartyName ?? e.partnerId!]),
+    ),
+  ].map(([key, label]) => ({ key, label }));
+  const visibleEntries = (entries.data ?? []).filter(
+    (e) => !partnerFilter || e.partnerId === partnerFilter,
   );
-  const earned = (entries.data ?? []).reduce((x, e) => x + e.earningsMinor, 0);
+  const total = visibleEntries.reduce((x, e) => x + e.totalAmountMinor, 0);
+  const earned = visibleEntries.reduce((x, e) => x + e.earningsMinor, 0);
   return (
     <div className="mt-6 space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -195,10 +203,24 @@ function SettlementView() {
           value={parseDate(to)}
           onChange={(value) => value && setTo(value.toString())}
         />
+        {partnerOptions.length > 0 && (
+          <Select
+            label="Partner"
+            placeholder="All partners"
+            selectedKey={partnerFilter || null}
+            onSelectionChange={(key) => setPartnerFilter(String(key))}
+            options={partnerOptions}
+          />
+        )}
+        {partnerFilter && (
+          <Button variant="ghost" onClick={() => setPartnerFilter("")}>
+            Clear partner filter
+          </Button>
+        )}
         <Button
           className="w-full sm:w-auto"
           variant="outline"
-          onClick={() => void downloadSettlement(from, to)}
+          onClick={() => void downloadSettlement(from, to, partnerFilter)}
         >
           Export CSV
         </Button>
@@ -221,16 +243,24 @@ function SettlementView() {
             </Tr>
           </THead>
           <TBody>
-            {(entries.data ?? []).map((e) => (
+            {visibleEntries.map((e) => (
               <Tr key={e.id}>
                 <Td>{e.sourceReference}</Td>
                 <Td>{new Date(e.createdAt).toLocaleDateString()}</Td>
                 <Td>
                   {e.source === "RIDER_FULFILLED"
                     ? "Rider fulfilled"
-                    : "Customer link"}
+                    : e.source === "EXTERNAL_PARTNER"
+                      ? "External partner"
+                      : "Customer link"}
                 </Td>
-                <Td>{e.counterpartyName ?? "Customer"}</Td>
+                <Td>
+                  {e.source === "EXTERNAL_PARTNER" ? (
+                    <Badge tone="info">{e.counterpartyName ?? "Partner"}</Badge>
+                  ) : (
+                    (e.counterpartyName ?? "Customer")
+                  )}
+                </Td>
                 <Td>{ngn(e.totalAmountMinor)}</Td>
                 <Td>{ngn(e.earningsMinor)}</Td>
                 <Td>
@@ -253,9 +283,13 @@ function SettlementView() {
     </div>
   );
 }
-async function downloadSettlement(from: string, to: string) {
+async function downloadSettlement(
+  from: string,
+  to: string,
+  partnerId?: string,
+) {
   const blob = await apiDownload(
-    `/reports/settlements.csv?from=${from}&to=${to}`,
+    `/reports/settlements.csv?from=${from}&to=${to}${partnerId ? `&partnerId=${encodeURIComponent(partnerId)}` : ""}`,
   );
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
