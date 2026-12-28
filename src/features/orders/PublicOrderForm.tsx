@@ -17,6 +17,7 @@ import { apiRequest } from "../../api/client.ts";
 import { RouteLocationFields } from "../../components/shared/AddressAutocomplete.tsx";
 import { formatLocationSummary, readLocationFromForm } from "./orderIntake.ts";
 import {
+  DELIVERY_OPTION_OPTIONS,
   HANDLING_OPTIONS,
   MOBILITY_OPTIONS,
   PARCEL_CATEGORY_OPTIONS,
@@ -78,6 +79,7 @@ export function PublicOrderForm({
   const [category, setCategory] = useState("");
   const [handling, setHandling] = useState("");
   const [mobilityMethod, setMobilityMethod] = useState("motorcycle");
+  const [deliveryOption, setDeliveryOption] = useState("last_mile");
   const [sizeEstimate, setSizeEstimate] = useState("");
   const [inspectionConsent, setInspectionConsent] = useState(false);
   const [quote, setQuote] = useState<PricingQuote | null>(null);
@@ -106,6 +108,7 @@ export function PublicOrderForm({
       orderType: category,
       handling,
       mobilityMethod,
+      deliveryOption,
       declaredValue: Number(value("itemValue")),
       lengthCm: Number(value("itemLength")),
       widthCm: Number(value("itemWidth")),
@@ -354,6 +357,13 @@ export function PublicOrderForm({
           options={[...MOBILITY_OPTIONS]}
         />
         <Select
+          label="Interstate delivery option"
+          selectedKey={deliveryOption}
+          onSelectionChange={(key) => setDeliveryOption(String(key))}
+          isDisabled={locked}
+          options={[...DELIVERY_OPTION_OPTIONS]}
+        />
+        <Select
           label="Parcel category"
           placeholder="Select category"
           selectedKey={category || null}
@@ -455,18 +465,63 @@ export function PublicOrderForm({
       >
         <div>
           <h3 className="text-lg font-semibold">Your delivery quote</h3>
-          <p className="mt-1 text-sm text-muted">Review the vendor price before entering sender and recipient details.</p>
+          <p className="mt-1 text-sm text-muted">
+            Review the vendor price before entering sender and recipient
+            details.
+          </p>
         </div>
         {quote ? (
           <Card size="sm">
             <div className="grid gap-3 sm:grid-cols-3">
-              <StatCard label="Distance" value={`${(quote.distanceMetres / 1000).toFixed(2)} km`} tone="info" />
-              <StatCard label="Discount" value={`${(quote.discountBps / 100).toFixed(2)}%`} tone="neutral" />
-              <StatCard label="Total due" value={formatNgnMinor(quote.finalAmountMinor)} tone="brand" />
+              <StatCard
+                label="Distance"
+                value={`${(quote.distanceMetres / 1000).toFixed(2)} km`}
+                tone="info"
+              />
+              <StatCard
+                label="Discount"
+                value={`${(quote.discountBps / 100).toFixed(2)}%`}
+                tone="neutral"
+              />
+              <StatCard
+                label="Total due"
+                value={formatNgnMinor(quote.finalAmountMinor)}
+                tone="brand"
+              />
             </div>
-            <p className="mt-3 text-xs text-muted">Valid until {new Date(quote.expiresAt).toLocaleTimeString()}</p>
+            {quote.interstateBreakdown ? (
+              <div className="mt-3 grid gap-1 text-sm text-muted">
+                <p>
+                  {quote.deliveryOption === "hub"
+                    ? "Hub collection"
+                    : "Doorstep delivery"}
+                  {quote.interstateBreakdown.pricePerKg !== undefined
+                    ? ` · ${formatNgnMinor(quote.interstateBreakdown.pricePerKg * 100)} per kg`
+                    : ""}
+                  {quote.interstateBreakdown.lastMileCharge !== undefined &&
+                  quote.deliveryOption === "last_mile"
+                    ? ` · last-mile charge ${formatNgnMinor(quote.interstateBreakdown.lastMileCharge * 100)}`
+                    : ""}
+                  {quote.interstateBreakdown.insuranceCharge !== undefined
+                    ? ` · insurance (1%) ${formatNgnMinor(quote.interstateBreakdown.insuranceCharge * 100)}`
+                    : ""}
+                </p>
+                {quote.interstateMessage ? (
+                  <p className="font-semibold text-foreground">
+                    {quote.interstateMessage}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <p className="mt-3 text-xs text-muted">
+              Valid until {new Date(quote.expiresAt).toLocaleTimeString()}
+            </p>
           </Card>
-        ) : <Alert tone="warning">No quote available. Return to parcel details and try again.</Alert>}
+        ) : (
+          <Alert tone="warning">
+            No quote available. Return to parcel details and try again.
+          </Alert>
+        )}
       </section>
 
       <section

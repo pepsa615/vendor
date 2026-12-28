@@ -49,3 +49,9 @@ export const MOBILITY_OPTIONS = [
   { key: "truck", label: "Truck" },
   { key: "large_truck", label: "Long truck" },
 ] as const;
+
+// Interstate pricing v4: single price; hub collection vs doorstep delivery.
+export const DELIVERY_OPTION_OPTIONS = [
+  { key: "last_mile", label: "Doorstep delivery (interstate)" },
+  { key: "hub", label: "Hub collection (interstate)" },
+] as const;

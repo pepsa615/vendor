@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { apiRequest } from "../../api/client.ts";
 import { RouteLocationFields } from "../../components/shared/AddressAutocomplete.tsx";
 import {
+  DELIVERY_OPTION_OPTIONS,
   HANDLING_OPTIONS,
   PARCEL_CATEGORY_OPTIONS,
 } from "../../constants/orderOptions.ts";
@@ -42,6 +43,7 @@ export function VendorOrderForm({
   const [handling, setHandling] = useState("");
   const [inspectionConsent, setInspectionConsent] = useState(false);
   const [sizeEstimate, setSizeEstimate] = useState("");
+  const [deliveryOption, setDeliveryOption] = useState("last_mile");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [review, setReview] = useState({ route: "", receiver: "" });
@@ -112,11 +114,20 @@ export function VendorOrderForm({
           delivery,
           orderType: category,
           handling,
-          ...(value("itemValue") ? { declaredValue: Number(value("itemValue")) } : {}),
-          ...(value("itemLength") ? { lengthCm: Number(value("itemLength")) } : {}),
-          ...(value("itemWidth") ? { widthCm: Number(value("itemWidth")) } : {}),
-          ...(value("itemHeight") ? { heightCm: Number(value("itemHeight")) } : {}),
-          ...(value("itemWeight") ? { weightKg: Number(value("itemWeight")) } : {}),
+          declaredValue: Number(value("itemValue")),
+          deliveryOption,
+          ...(value("itemLength")
+            ? { lengthCm: Number(value("itemLength")) }
+            : {}),
+          ...(value("itemWidth")
+            ? { widthCm: Number(value("itemWidth")) }
+            : {}),
+          ...(value("itemHeight")
+            ? { heightCm: Number(value("itemHeight")) }
+            : {}),
+          ...(value("itemWeight")
+            ? { weightKg: Number(value("itemWeight")) }
+            : {}),
           quantity: Number(value("itemQuantity")),
           inspectionConsent,
           itemDescription: value("itemDescription"),
@@ -379,14 +390,23 @@ export function VendorOrderForm({
           onSelectionChange={(key) => setHandling(String(key))}
           options={[...HANDLING_OPTIONS]}
         />
-        <OrderInput name="itemDescription" label="Item description" required={false} />
+        <OrderInput
+          name="itemDescription"
+          label="Item description"
+          required={false}
+        />
         <OrderInput
           name="itemValue"
-          label="Value (NGN)"
+          label="Declared value (NGN)"
           type="number"
           min="0"
           step="0.01"
-          required={false}
+        />
+        <Select
+          label="Interstate delivery option"
+          selectedKey={deliveryOption}
+          onSelectionChange={(key) => setDeliveryOption(String(key))}
+          options={[...DELIVERY_OPTION_OPTIONS]}
         />
         <OrderInput
           name="itemLength"

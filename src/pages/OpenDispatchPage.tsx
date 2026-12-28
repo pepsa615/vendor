@@ -103,6 +103,13 @@ type RunwaySummary = {
   currency: string;
 };
 type OpenDispatchPrice = {
+  deliveryOption?: "hub" | "last_mile";
+  interstateMessage?: string;
+  interstateBreakdown?: {
+    hubCollectionOnly?: boolean;
+    lastMileCharge?: number;
+    pricePerKg?: number;
+  };
   amountMinor: number;
   currency: string;
   distanceMetres: number;
@@ -451,6 +458,21 @@ function RunwayManifest({ initialOrderId = "" }: { initialOrderId?: string }) {
                 value={`${Math.ceil(openPrice.durationSeconds / 60)} min`}
               />
             </div>
+            {openPrice.interstateMessage ? (
+              <Alert tone="warning">{openPrice.interstateMessage}</Alert>
+            ) : null}
+            {openPrice.deliveryOption ? (
+              <p className="text-sm text-muted">
+                Interstate delivery:{" "}
+                {openPrice.deliveryOption === "hub"
+                  ? "hub collection"
+                  : "doorstep delivery"}
+                {openPrice.interstateBreakdown?.lastMileCharge !== undefined &&
+                openPrice.deliveryOption === "last_mile"
+                  ? ` (last-mile charge ${money(openPrice.interstateBreakdown.lastMileCharge * 100, openPrice.currency)})`
+                  : ""}
+              </p>
+            ) : null}
             <Alert tone="warning">
               The wallet is debited before publishing. This runway manifest
               cannot be restored after confirmation.

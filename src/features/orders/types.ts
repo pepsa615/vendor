@@ -39,6 +39,7 @@ export interface VendorOrder {
     weightKg?: number;
     quantity?: number;
     inspectionConsent?: boolean;
+    deliveryOption?: "hub" | "last_mile";
   };
   distanceMetres?: number;
   amountMinor?: number;
@@ -135,5 +136,20 @@ export interface PricingQuote {
   finalAmountMinor: number;
   currency: string;
   expiresAt: string;
-  pricingInput?: { deliveryType?: "last_mile" | "interstate" };
+  pricingInput?: {
+    deliveryType?: "last_mile" | "interstate";
+    deliveryOption?: "hub" | "last_mile";
+  };
+  deliveryOption?: "hub" | "last_mile";
+  interstateMessage?: string;
+  interstateBreakdown?: {
+    deliveryOption?: "hub" | "last_mile";
+    hubCollectionOnly?: boolean;
+    interstateMessage?: string;
+    lastMileCharge?: number;
+    pricePerKg?: number;
+    originZone?: string;
+    destinationZone?: string;
+    insuranceCharge?: number;
+  };
 }
