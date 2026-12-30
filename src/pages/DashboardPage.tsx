@@ -96,7 +96,13 @@ type Dashboard = {
     deliveries: number;
     share: number;
   }[];
-  overall: { deliveries: number; orders: number; customers: number };
+  overall: {
+    deliveries: number;
+    orders: number;
+    /** Pepsa-sent parcels (delivery report), excluded from order counts. */
+    deliveryReportParcels?: number;
+    customers: number;
+  };
   recentDeliveries: {
     id: string;
     publicReference: string;
@@ -365,7 +371,7 @@ export default function DashboardPage() {
               aria-hidden
             />
           </div>
-          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
             <Overall
               icon={<PackageCheck />}
               label="Delivery"
@@ -375,6 +381,11 @@ export default function DashboardPage() {
               icon={<ClipboardList />}
               label="Order"
               value={data.overall.orders}
+            />
+            <Overall
+              icon={<PackageCheck />}
+              label="Pepsa-sent parcels"
+              value={data.overall.deliveryReportParcels ?? 0}
             />
             <Overall
               icon={<Users />}

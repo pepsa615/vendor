@@ -72,7 +72,12 @@ describe("DashboardPage", () => {
               topPerformers: [
                 { id: "rider", name: "Andi Lane", deliveries: 7, share: 100 },
               ],
-              overall: { deliveries: 7, orders: 10, customers: 5 },
+              overall: {
+                deliveries: 7,
+                orders: 10,
+                deliveryReportParcels: 3,
+                customers: 5,
+              },
               totalDispatchPoints: 12,
               activeBatches: 3,
               activeDispatchers: 4,
@@ -99,6 +104,7 @@ describe("DashboardPage", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("D-100")).toBeVisible();
+    expect(screen.getByText("Pepsa-sent parcels")).toBeVisible();
     expect(screen.getAllByText("12").length).toBeGreaterThan(0);
     expect(screen.getByText("₦2,000.00")).toBeVisible();
     expect(screen.getByText("+20% vs previous period")).toBeVisible();

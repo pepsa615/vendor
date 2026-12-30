@@ -24,8 +24,19 @@ export interface VendorOrder {
   partnerName?: string;
   externalReference?: string;
   generationBatchId?: string;
-  /** Business date/time for external partner orders (UTC instant). */
+  /** Business date/time for Pepsa-sent parcels (UTC instant). */
   occurredAt?: string | null;
+  /**
+   * Presentation kind from the API: EXTERNAL_PARTNER rows are a delivery
+   * report of parcels Pepsa sent to the vendor's rider, not customer orders.
+   */
+  recordKind?: "CUSTOMER_ORDER" | "DELIVERY_REPORT";
+  isCustomerOrder?: boolean;
+  presentationStatus?: string;
+  sentBy?: string;
+  riderName?: string | null;
+  settlementStatus?: "UNSETTLED" | "PENDING_SETTLEMENT" | "SETTLED" | null;
+  settlementId?: string | null;
   status: string;
   paymentStatus: string;
   orderType: string;
@@ -69,7 +80,7 @@ export interface VendorOrder {
 export const ORDER_SOURCE_LABELS: Record<VendorOrder["source"], string> = {
   VENDOR_DIRECT: "In-house",
   CUSTOMER_LINK: "Customer link",
-  EXTERNAL_PARTNER: "External partner",
+  EXTERNAL_PARTNER: "Delivery report (Pepsa-sent)",
 };
 
 /** M5 fulfilment projected onto order.deliveryStatus (not VendorOrderStatus). */
@@ -82,7 +93,22 @@ export const ORDER_FULFILLMENT_STATUSES = [
   "CANCELLED",
 ] as const;
 
+/** Pepsa-sent parcel (delivery report), never the vendor's customer order. */
+export function isDeliveryReport(order: VendorOrder): boolean {
+  return order.recordKind
+    ? order.recordKind === "DELIVERY_REPORT"
+    : order.source === "EXTERNAL_PARTNER";
+}
+
+export const SETTLEMENT_STATUS_LABELS: Record<string, string> = {
+  UNSETTLED: "Not settled",
+  PENDING_SETTLEMENT: "Settlement pending",
+  SETTLED: "Settled",
+};
+
 export function displayOrderStatus(order: VendorOrder): string {
+  // A Pepsa-sent parcel is presented as delivered, not RECORDED.
+  if (isDeliveryReport(order)) return order.presentationStatus ?? "DELIVERED";
   const linked = order.dispatchItems?.[0]?.dispatch?.status;
   if (linked) return linked;
   if (
@@ -156,7 +182,7 @@ export interface PricingQuote {
   };
 }
 
-/** Order date shown to vendors: business date for external orders, else creation. */
+/** Date shown to vendors: business date for Pepsa-sent parcels, else creation. */
 export function orderDisplayDate(order: VendorOrder): string {
   return order.occurredAt ?? order.createdAt;
 }

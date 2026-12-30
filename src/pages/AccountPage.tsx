@@ -261,7 +261,7 @@ function SettlementView() {
                   {e.source === "RIDER_FULFILLED"
                     ? "Rider fulfilled"
                     : e.source === "EXTERNAL_PARTNER"
-                      ? "External partner"
+                      ? "Delivery report (Pepsa-sent)"
                       : "Customer link"}
                 </Td>
                 <Td>

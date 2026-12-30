@@ -31,6 +31,14 @@ import {
 import type { Manifest, Page } from "../features/manifests/types.ts";
 import { ManifestTable } from "./ManifestPage.tsx";
 import type { Dispatch, DispatchPage } from "../features/dispatch/types.ts";
+import type {
+  OrderListResponse,
+  VendorOrder,
+} from "../features/orders/types.ts";
+import {
+  SETTLEMENT_STATUS_LABELS,
+  formatOrderDate,
+} from "../features/orders/types.ts";
 const REPORT_FROM = new Date(Date.now() - 30 * 86_400_000)
   .toISOString()
   .slice(0, 10);
@@ -108,7 +116,7 @@ function DispatchOperations({ history }: { history: boolean }) {
         </h1>
         <p className="mt-1 text-sm text-muted">
           {history
-            ? "Review completed delivery performance and earnings."
+            ? "Completed deliveries, plus parcels Pepsa sent to your rider."
             : "Monitor active dispatches, assignments, and pickup progress."}
         </p>
       </div>
@@ -158,7 +166,6 @@ function DispatchOperations({ history }: { history: boolean }) {
               options={[
                 { key: "VENDOR_DIRECT", label: "In-house" },
                 { key: "CUSTOMER_LINK", label: "Customer link" },
-                { key: "EXTERNAL_PARTNER", label: "External partner" },
               ]}
             />
           </div>
@@ -391,6 +398,7 @@ function DispatchOperations({ history }: { history: boolean }) {
           )}
         </div>
       )}
+      {history && <PepsaSentParcels from={from} to={to} />}
       <DispatchReport
         dispatch={selectedItem ? null : selected}
         history={history}
@@ -457,6 +465,205 @@ function DispatchOperations({ history }: { history: boolean }) {
         )}
       </Drawer>
     </section>
+  );
+}
+
+/**
+ * Delivery report for parcels Pepsa sent to this vendor's rider
+ * (EXTERNAL_PARTNER records). These are delivered parcels sent by Pepsa via a
+ * partner — not the vendor's own customer orders — so they are listed here,
+ * separately from Customer Orders, with partner, rider, date/time, amount
+ * and settlement state.
+ */
+function PepsaSentParcels({ from, to }: { from: string; to: string }) {
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("search") ?? "");
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<VendorOrder | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const pageSize = 20;
+  const query = useQuery({
+    queryKey: ["delivery-report", "pepsa-sent", from, to, search, page],
+    queryFn: () =>
+      apiRequest<OrderListResponse>(
+        `/orders?source=EXTERNAL_PARTNER&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}${search ? `&search=${encodeURIComponent(search)}` : ""}`,
+      ),
+  });
+  const openDetail = async (order: VendorOrder) => {
+    setDetailError("");
+    try {
+      setSelected(await apiRequest<VendorOrder>(`/orders/${order.id}`));
+    } catch {
+      setDetailError("Unable to load this delivery report entry.");
+    }
+  };
+  return (
+    <Card className="p-0">
+      <div className="border-b px-4 py-4 sm:px-5">
+        <h2 className="font-semibold">Parcels sent by Pepsa</h2>
+        <p className="mt-0.5 text-sm text-muted">
+          Delivered parcels Pepsa sent to your rider through a partner. These
+          are a delivery report, not your customer orders.
+        </p>
+        <div className="mt-3 max-w-sm">
+          <SearchInput
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder="Search reference or partner"
+          />
+        </div>
+      </div>
+      {detailError && (
+        <Alert className="m-4" tone="danger">
+          {detailError}
+        </Alert>
+      )}
+      {query.isLoading ? (
+        <Skeleton className="m-5 h-48" />
+      ) : query.isError ? (
+        <Alert className="m-4" tone="danger">
+          Unable to load parcels sent by Pepsa.
+        </Alert>
+      ) : (
+        <div className="min-w-0">
+          <Table>
+            <THead>
+              <Tr>
+                <Th>Reference</Th>
+                <Th>Sent via</Th>
+                <Th>Rider</Th>
+                <Th>Date / time</Th>
+                <Th>Amount</Th>
+                <Th>Settlement</Th>
+                <Th>Status</Th>
+              </Tr>
+            </THead>
+            <TBody>
+              {query.data?.items.map((order) => (
+                <Tr key={order.id}>
+                  <Td>
+                    <button
+                      className="font-semibold text-brand hover:underline"
+                      onClick={() => void openDetail(order)}
+                    >
+                      {order.publicReference}
+                    </button>
+                    {order.externalReference && (
+                      <span className="block text-xs text-muted">
+                        {order.externalReference}
+                      </span>
+                    )}
+                  </Td>
+                  <Td>
+                    <Badge tone="info">{order.partnerName ?? "Partner"}</Badge>
+                    <span className="block text-xs text-muted">
+                      Sent by Pepsa
+                    </span>
+                  </Td>
+                  <Td>{order.riderName ?? "—"}</Td>
+                  <Td>{formatOrderDate(order)}</Td>
+                  <Td>{money(order.amountMinor ?? 0, order.currency)}</Td>
+                  <Td>
+                    <Badge
+                      tone={
+                        order.settlementStatus === "SETTLED"
+                          ? "success"
+                          : "warning"
+                      }
+                    >
+                      {SETTLEMENT_STATUS_LABELS[order.settlementStatus ?? ""] ??
+                        "Not settled"}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <Badge tone="success">Delivered</Badge>
+                  </Td>
+                </Tr>
+              ))}
+              {!query.data?.items.length && (
+                <Tr>
+                  <Td colSpan={7}>
+                    <EmptyState
+                      title="No parcels sent by Pepsa in this period"
+                      description="When Pepsa sends a parcel to your rider, it will appear here as a delivered parcel in this report."
+                    />
+                  </Td>
+                </Tr>
+              )}
+            </TBody>
+          </Table>
+          {query.data && query.data.total > 0 && (
+            <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-muted">
+                {query.data.total.toLocaleString()} parcels sent by Pepsa
+              </span>
+              <Pagination
+                page={query.data.page}
+                pageSize={query.data.pageSize}
+                total={query.data.total}
+                onPageChange={setPage}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {selected && (
+        <Modal
+          isOpen
+          onOpenChange={(open) => !open && setSelected(null)}
+          title="Delivery report"
+          description={`Parcel ${selected.publicReference} sent by Pepsa`}
+          size="md"
+        >
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="success">Delivered</Badge>
+              <Badge tone="info">
+                Sent by Pepsa via {selected.partnerName ?? "partner"}
+              </Badge>
+            </div>
+            <p className="text-muted">
+              This is a delivered parcel Pepsa sent to your rider. It is not one
+              of your customer orders, so there are no customer details.
+            </p>
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-4">
+              <dt className="text-muted">Partner</dt>
+              <dd className="text-right font-medium">
+                {selected.partnerName ?? "—"}
+              </dd>
+              <dt className="text-muted">Rider</dt>
+              <dd className="text-right font-medium">
+                {selected.riderName ?? "—"}
+              </dd>
+              <dt className="text-muted">Date / time</dt>
+              <dd className="text-right font-medium">
+                {formatOrderDate(selected)}
+              </dd>
+              <dt className="text-muted">Amount</dt>
+              <dd className="text-right font-medium">
+                {money(selected.amountMinor ?? 0, selected.currency)}
+              </dd>
+              <dt className="text-muted">Settlement</dt>
+              <dd className="text-right font-medium">
+                {SETTLEMENT_STATUS_LABELS[selected.settlementStatus ?? ""] ??
+                  "Not settled"}
+              </dd>
+              {selected.externalReference && (
+                <>
+                  <dt className="text-muted">Partner reference</dt>
+                  <dd className="text-right font-medium">
+                    {selected.externalReference}
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
+        </Modal>
+      )}
+    </Card>
   );
 }
 

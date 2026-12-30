@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   ORDER_SOURCE_LABELS,
+  SETTLEMENT_STATUS_LABELS,
   displayOrderStatus,
   formatOrderDate,
+  isDeliveryReport,
   isOrderOnDispatch,
   orderDisplayDate,
   type VendorOrder,
@@ -21,7 +23,9 @@ const externalOrder = {
 
 describe("external partner orders", () => {
   it("labels every order source, including external partner", () => {
-    expect(ORDER_SOURCE_LABELS.EXTERNAL_PARTNER).toBe("External partner");
+    expect(ORDER_SOURCE_LABELS.EXTERNAL_PARTNER).toBe(
+      "Delivery report (Pepsa-sent)",
+    );
     expect(ORDER_SOURCE_LABELS.VENDOR_DIRECT).toBe("In-house");
     expect(ORDER_SOURCE_LABELS.CUSTOMER_LINK).toBe("Customer link");
   });
@@ -43,8 +47,17 @@ describe("external partner orders", () => {
     expect(orderDisplayDate(undated)).toBe("2026-12-30T14:10:00.000Z");
   });
 
-  it("record-only external orders are not on dispatch and show RECORDED", () => {
+  it("Pepsa-sent parcels are a delivery report, presented as delivered", () => {
+    expect(isDeliveryReport(externalOrder)).toBe(true);
     expect(isOrderOnDispatch(externalOrder)).toBe(false);
-    expect(displayOrderStatus(externalOrder)).toBe("RECORDED");
+    expect(displayOrderStatus(externalOrder)).toBe("DELIVERED");
+    expect(
+      isDeliveryReport({
+        ...externalOrder,
+        source: "CUSTOMER_LINK",
+      } as VendorOrder),
+    ).toBe(false);
+    expect(SETTLEMENT_STATUS_LABELS.SETTLED).toBe("Settled");
+    expect(SETTLEMENT_STATUS_LABELS.UNSETTLED).toBe("Not settled");
   });
 });

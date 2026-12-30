@@ -213,6 +213,7 @@ Append entries; never rewrite historical evidence.
 
 - Routed Pepsa-to-Pepsa recipient validation to the new internal account-enquiry endpoint and removed the provider bank-list dependency from the Continue button. External-bank validation still uses 9PSB.
 - Regenerated the OpenAPI client. Frontend typecheck, contract validation, production build, and bundle budget passed; the staging static bundle was published successfully.
+
 ## 2026-11-16 — Separate legal consent controls
 
 - Replaced the combined registration consent with three independently required reusable checkbox controls linked to the canonical legal pages.
@@ -228,3 +229,10 @@ Append entries; never rewrite historical evidence.
 - Orders list (Customer Orders) gains an order-source filter including External partner (`source=EXTERNAL_PARTNER`), a Partner badge column, and record-only handling: external orders show their external reference and cannot be dispatched or batched.
 - Operations dispatch source filter gains External partner. Settlement ledger labels external-partner entries with the partner badge, adds a partner filter over loaded entries, recomputes totals for the filtered set, and passes `partnerId` to the settlement CSV export (reporting API supports it).
 - Evidence: TypeScript typecheck passed; unit tests 11 files / 23 tests passed (2 new). Full `pnpm verify` not run on this VM (no pnpm; contract/bundle/format gates pending) — Sandbox verification still required before production.
+
+## 2026-12-30 — Pepsa-sent parcels move from Customer Orders to Delivery Report
+
+- Customer Orders no longer lists or filters EXTERNAL_PARTNER parcels (Partner column and External partner source option removed; defensive client filter plus API default exclusion), with a note linking to the Delivery Report. Operations dispatch source filter likewise drops the never-matching External partner option.
+- Delivery Report gains a "Parcels sent by Pepsa" section: delivered parcels with partner attribution ("Sent by Pepsa via …"), rider, occurredAt date/time (WAT), amount and settlement state, respecting the report date range, with search/pagination and a detail modal that states it is not a customer order and shows no customer details.
+- Dashboard Overall adds "Pepsa-sent parcels" (delivery-report count, excluded from Order); settlement ledger type label becomes "Delivery report (Pepsa-sent)".
+- Verification: unit suite 13 files / 26 tests passed (new OperationsPage + OpenDispatchPage specs), typecheck clean, oxlint 0 errors, contract + governance checks pass. Not yet deployed; Sandbox verification still required before production.
