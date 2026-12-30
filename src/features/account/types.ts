@@ -36,6 +36,8 @@ export interface SettlementEntry {
   earningsMinor: number;
   currency: string;
   status: string;
+  /** Business order date for external partner settlements. */
+  occurredAt?: string | null;
   createdAt: string;
 }
 export interface WalletTransaction {

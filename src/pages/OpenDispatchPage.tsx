@@ -49,6 +49,7 @@ import type {
 import {
   ORDER_SOURCE_LABELS,
   displayOrderStatus,
+  formatOrderDate,
   isOrderOnDispatch,
 } from "../features/orders/types.ts";
 import type { DispatcherListResponse } from "../features/people/types.ts";
@@ -1326,6 +1327,7 @@ function CustomerOrders() {
                 />
               </Th>
               <Th>Reference</Th>
+              <Th>Date</Th>
               <Th>Route</Th>
               <Th>Amount</Th>
               <Th>Source</Th>
@@ -1354,6 +1356,7 @@ function CustomerOrders() {
                   />
                 </Td>
                 <Td className="font-semibold">{order.publicReference}</Td>
+                <Td>{formatOrderDate(order)}</Td>
                 <Td>
                   {order.source === "EXTERNAL_PARTNER"
                     ? (order.externalReference ?? "Recorded delivery")

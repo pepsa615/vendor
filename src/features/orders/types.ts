@@ -24,6 +24,8 @@ export interface VendorOrder {
   partnerName?: string;
   externalReference?: string;
   generationBatchId?: string;
+  /** Business date/time for external partner orders (UTC instant). */
+  occurredAt?: string | null;
   status: string;
   paymentStatus: string;
   orderType: string;
@@ -152,4 +154,19 @@ export interface PricingQuote {
     destinationZone?: string;
     insuranceCharge?: number;
   };
+}
+
+/** Order date shown to vendors: business date for external orders, else creation. */
+export function orderDisplayDate(order: VendorOrder): string {
+  return order.occurredAt ?? order.createdAt;
+}
+
+export function formatOrderDate(order: VendorOrder): string {
+  const date = new Date(orderDisplayDate(order));
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${new Intl.DateTimeFormat("en-NG", {
+    timeZone: "Africa/Lagos",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date)} WAT`;
 }

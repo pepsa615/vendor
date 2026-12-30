@@ -234,7 +234,8 @@ function SettlementView() {
           <THead>
             <Tr>
               <Th>Reference</Th>
-              <Th>Date</Th>
+              <Th>Order date</Th>
+              <Th>Settled</Th>
               <Th>Type</Th>
               <Th>Counterparty</Th>
               <Th>Total</Th>
@@ -246,6 +247,15 @@ function SettlementView() {
             {visibleEntries.map((e) => (
               <Tr key={e.id}>
                 <Td>{e.sourceReference}</Td>
+                <Td>
+                  {e.occurredAt
+                    ? `${new Intl.DateTimeFormat("en-NG", {
+                        timeZone: "Africa/Lagos",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(new Date(e.occurredAt))} WAT`
+                    : "—"}
+                </Td>
                 <Td>{new Date(e.createdAt).toLocaleDateString()}</Td>
                 <Td>
                   {e.source === "RIDER_FULFILLED"
