@@ -39,7 +39,7 @@ import {
   Tr,
 } from "../components/ui/index.ts";
 
-type Mode = "dispatch" | "order" | "revenue";
+type Mode = "dispatch" | "order" | "revenue" | "delivery";
 type Growth = number | null;
 type Period = "7" | "30" | "90" | "custom";
 type Dashboard = {
@@ -69,6 +69,19 @@ type Dashboard = {
       valueMinor: number;
       growth: Record<"all" | "completed" | "customer" | "valueMinor", Growth>;
     };
+    deliveryReport?: {
+      parcels: number;
+      valueMinor: number;
+      distanceMetres: number;
+      distanceKnownCount: number;
+      settled: { parcels: number; valueMinor: number; distanceMetres: number };
+      unsettled: {
+        parcels: number;
+        valueMinor: number;
+        distanceMetres: number;
+      };
+      growth: Record<"parcels" | "valueMinor", Growth>;
+    };
     revenue: {
       totalMinor: number;
       dispatcherPayMinor: number;
@@ -87,6 +100,7 @@ type Dashboard = {
     label: string;
     dispatches: number;
     orders: number;
+    deliveryParcels?: number;
     revenueMinor: number;
   }[];
   onlineDispatchers: { id: string; name: string; deliveries: number }[];
@@ -237,17 +251,19 @@ export default function DashboardPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-4 sm:gap-7">
-              {(["dispatch", "order", "revenue"] as Mode[]).map((item) => (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  key={item}
-                  className={`border-0 px-0 uppercase shadow-none ${mode === item ? "font-semibold text-brand" : "text-muted"}`}
-                  onClick={() => setMode(item)}
-                >
-                  {item}
-                </Button>
-              ))}
+              {(["dispatch", "order", "revenue", "delivery"] as Mode[]).map(
+                (item) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    key={item}
+                    className={`border-0 px-0 uppercase shadow-none ${mode === item ? "font-semibold text-brand" : "text-muted"}`}
+                    onClick={() => setMode(item)}
+                  >
+                    {item === "delivery" ? "Delivery report" : item}
+                  </Button>
+                ),
+              )}
             </div>
           </div>
           <Metrics mode={mode} data={data} />
@@ -366,10 +382,7 @@ export default function DashboardPage() {
                 Account totals and selected-period activity
               </p>
             </div>
-            <CalendarDays
-              className="size-4 shrink-0 text-muted"
-              aria-hidden
-            />
+            <CalendarDays className="size-4 shrink-0 text-muted" aria-hidden />
           </div>
           <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
             <Overall
@@ -400,7 +413,7 @@ export default function DashboardPage() {
 }
 
 function Metrics({ mode, data }: { mode: Mode; data: Dashboard }) {
-  const rows =
+  const rows: [string, string, Growth][] =
     mode === "dispatch"
       ? [
           [
@@ -424,51 +437,76 @@ function Metrics({ mode, data }: { mode: Mode; data: Dashboard }) {
             data.overview.dispatch.growth.valueMinor,
           ],
         ]
-      : mode === "order"
+      : mode === "delivery"
         ? [
             [
-              "All",
-              data.overview.order.all.toLocaleString(),
-              data.overview.order.growth.all,
-            ],
-            [
-              "Completed",
-              data.overview.order.completed.toLocaleString(),
-              data.overview.order.growth.completed,
-            ],
-            [
-              "Customer",
-              data.overview.order.customer.toLocaleString(),
-              data.overview.order.growth.customer,
+              "Pepsa-sent parcels",
+              (data.overview.deliveryReport?.parcels ?? 0).toLocaleString(),
+              data.overview.deliveryReport?.growth.parcels ?? 0,
             ],
             [
               "Value",
-              money(data.overview.order.valueMinor),
-              data.overview.order.growth.valueMinor,
+              money(data.overview.deliveryReport?.valueMinor ?? 0),
+              data.overview.deliveryReport?.growth.valueMinor ?? 0,
+            ],
+            [
+              "Distance",
+              data.overview.deliveryReport?.distanceKnownCount
+                ? `${(data.overview.deliveryReport.distanceMetres / 1000).toLocaleString()}km`
+                : "—",
+              0,
+            ],
+            [
+              "Unsettled",
+              `${(data.overview.deliveryReport?.unsettled.parcels ?? 0).toLocaleString()} · ${money(data.overview.deliveryReport?.unsettled.valueMinor ?? 0)}`,
+              0,
             ],
           ]
-        : [
-            [
-              "Total Revenue",
-              money(data.overview.revenue.totalMinor),
-              data.overview.revenue.growth.totalMinor,
-            ],
-            [
-              "Dispatcher Pay",
-              money(data.overview.revenue.dispatcherPayMinor),
-              data.overview.revenue.growth.dispatcherPayMinor,
-            ],
-            [
-              "Earnings",
-              money(data.overview.revenue.earningsMinor),
-              data.overview.revenue.growth.earningsMinor,
-            ],
-            [
-              "Settlement Bal.",
-              money(data.overview.revenue.settlementMinor),
-              data.overview.revenue.growth.settlementMinor,
-            ],
-          ];
+        : mode === "order"
+          ? [
+              [
+                "All",
+                data.overview.order.all.toLocaleString(),
+                data.overview.order.growth.all,
+              ],
+              [
+                "Completed",
+                data.overview.order.completed.toLocaleString(),
+                data.overview.order.growth.completed,
+              ],
+              [
+                "Customer",
+                data.overview.order.customer.toLocaleString(),
+                data.overview.order.growth.customer,
+              ],
+              [
+                "Value",
+                money(data.overview.order.valueMinor),
+                data.overview.order.growth.valueMinor,
+              ],
+            ]
+          : [
+              [
+                "Total Revenue",
+                money(data.overview.revenue.totalMinor),
+                data.overview.revenue.growth.totalMinor,
+              ],
+              [
+                "Dispatcher Pay",
+                money(data.overview.revenue.dispatcherPayMinor),
+                data.overview.revenue.growth.dispatcherPayMinor,
+              ],
+              [
+                "Earnings",
+                money(data.overview.revenue.earningsMinor),
+                data.overview.revenue.growth.earningsMinor,
+              ],
+              [
+                "Settlement Bal.",
+                money(data.overview.revenue.settlementMinor),
+                data.overview.revenue.growth.settlementMinor,
+              ],
+            ];
   return (
     <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
       {rows.map(([label, value, change], i) => (
@@ -490,7 +528,9 @@ function Trend({ mode, data }: { mode: Mode; data: Dashboard }) {
       ? "dispatches"
       : mode === "order"
         ? "orders"
-        : "revenueMinor";
+        : mode === "delivery"
+          ? "deliveryParcels"
+          : "revenueMinor";
   return (
     <div
       className="mt-5 h-56 rounded-xl border border-border bg-neutral-50/60 p-3"

@@ -139,8 +139,11 @@ function SettlementView() {
   const [partnerFilter, setPartnerFilter] = useState("");
   const summary = useSummary();
   const entries = useQuery({
-    queryKey: ["settlements"],
-    queryFn: () => apiRequest<SettlementEntry[]>("/account/settlements"),
+    queryKey: ["settlements", from, to, partnerFilter],
+    queryFn: () =>
+      apiRequest<SettlementEntry[]>(
+        `/account/settlements?from=${from}&to=${to}${partnerFilter ? `&partnerId=${encodeURIComponent(partnerFilter)}` : ""}`,
+      ),
   });
   const [cash, setCash] = useState(false);
   if (summary.isLoading)
@@ -190,6 +193,11 @@ function SettlementView() {
           inflow.
         </Alert>
       )}
+      <p className="text-xs text-muted">
+        Settlement ledger by order date, showing {from} to {to} (last 30 days by
+        default). Totals below cover this range. Unsettled Pepsa-sent parcels
+        appear in Analytics / Delivery Report until settled.
+      </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
         <DatePicker
           className="w-full sm:w-auto"

@@ -54,7 +54,7 @@ export interface VendorOrder {
     inspectionConsent?: boolean;
     deliveryOption?: "hub" | "last_mile";
   };
-  distanceMetres?: number;
+  distanceMetres?: number | null;
   amountMinor?: number;
   currency: string;
   sender: { name: string; phone: string; email?: string };
@@ -195,4 +195,11 @@ export function formatOrderDate(order: VendorOrder): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date)} WAT`;
+}
+
+/** Distance label: unknown distance is —, never a fake 0 km. */
+export function formatDistanceMetres(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value))
+    return "—";
+  return `${(value / 1000).toLocaleString()} km`;
 }

@@ -28,6 +28,7 @@ import {
   Tr,
   Textarea,
 } from "../components/ui/index.ts";
+import { formatDistanceMetres } from "../features/orders/types.ts";
 import type { Manifest, Page } from "../features/manifests/types.ts";
 import { ManifestTable } from "./ManifestPage.tsx";
 import type { Dispatch, DispatchPage } from "../features/dispatch/types.ts";
@@ -116,7 +117,7 @@ function DispatchOperations({ history }: { history: boolean }) {
         </h1>
         <p className="mt-1 text-sm text-muted">
           {history
-            ? "Completed deliveries, plus parcels Pepsa sent to your rider."
+            ? "Completed deliveries, plus parcels Pepsa sent to your rider. Showing the last 30 days by default — widen From/To to see older parcels (dated by order date)."
             : "Monitor active dispatches, assignments, and pickup progress."}
         </p>
       </div>
@@ -536,6 +537,7 @@ function PepsaSentParcels({ from, to }: { from: string; to: string }) {
                 <Th>Sent via</Th>
                 <Th>Rider</Th>
                 <Th>Date / time</Th>
+                <Th>Distance</Th>
                 <Th>Amount</Th>
                 <Th>Settlement</Th>
                 <Th>Status</Th>
@@ -565,6 +567,7 @@ function PepsaSentParcels({ from, to }: { from: string; to: string }) {
                   </Td>
                   <Td>{order.riderName ?? "—"}</Td>
                   <Td>{formatOrderDate(order)}</Td>
+                  <Td>{formatDistanceMetres(order.distanceMetres)}</Td>
                   <Td>{money(order.amountMinor ?? 0, order.currency)}</Td>
                   <Td>
                     <Badge
@@ -585,10 +588,10 @@ function PepsaSentParcels({ from, to }: { from: string; to: string }) {
               ))}
               {!query.data?.items.length && (
                 <Tr>
-                  <Td colSpan={7}>
+                  <Td colSpan={8}>
                     <EmptyState
                       title="No parcels sent by Pepsa in this period"
-                      description="When Pepsa sends a parcel to your rider, it will appear here as a delivered parcel in this report."
+                      description="No parcels in the selected date range. Parcels are dated by order date — widen From/To (default is the last 30 days) to see older parcels."
                     />
                   </Td>
                 </Tr>
@@ -641,6 +644,10 @@ function PepsaSentParcels({ from, to }: { from: string; to: string }) {
               <dt className="text-muted">Date / time</dt>
               <dd className="text-right font-medium">
                 {formatOrderDate(selected)}
+              </dd>
+              <dt className="text-muted">Distance</dt>
+              <dd className="text-right font-medium">
+                {formatDistanceMetres(selected.distanceMetres)}
               </dd>
               <dt className="text-muted">Amount</dt>
               <dd className="text-right font-medium">

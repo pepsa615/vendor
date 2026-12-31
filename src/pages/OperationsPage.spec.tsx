@@ -21,6 +21,7 @@ const parcel = {
   paymentStatus: "PAID",
   deliveryStatus: "RECORDED",
   amountMinor: 150_000,
+  distanceMetres: 12_500,
   currency: "NGN",
   occurredAt: "2026-12-28T08:15:00.000Z",
   createdAt: "2026-12-30T14:10:00.000Z",
@@ -72,6 +73,8 @@ describe("OperationsPage delivery report", () => {
     expect(await screen.findByText("Parcels sent by Pepsa")).toBeVisible();
     expect(await screen.findByText("EXT-ABC")).toBeVisible();
     expect(screen.getByText("GIG")).toBeVisible();
+    expect(screen.getByText("12.5 km")).toBeVisible();
+    expect(screen.getByText(/last 30 days by default/)).toBeVisible();
     expect(screen.getByText("Ada Rider")).toBeVisible();
     expect(screen.getByText(/28 Dec 2026/)).toBeVisible();
     expect(screen.getByText("₦1,500.00")).toBeVisible();
